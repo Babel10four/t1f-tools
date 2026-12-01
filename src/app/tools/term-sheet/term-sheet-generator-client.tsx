@@ -23,7 +23,7 @@ import {
 } from "../loan-structuring-assistant/requested-loan-suggest";
 import { useDealFormSession } from "../shared/use-deal-form-session";
 import { todayLocalYmd } from "../shared/closing-date";
-import { PricingComparisonPanel } from "./pricing-comparison-panel";
+import { OfferComparisonViews } from "./offer-comparison-views";
 import { RefinancePurpose } from "./refinance-purpose";
 import { RefinanceDealFields, normalizedRefinanceFields, validateRefinanceFields } from "./refinance-deal-fields";
 import { TermSheetPreview } from "./term-sheet-preview";
@@ -676,7 +676,10 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
 
       {!review && <details className="rounded-xl border border-zinc-200 bg-white p-4" open={flow === "purchase" ? true : undefined}>
         <summary className="cursor-pointer text-sm font-semibold">Compare another offer</summary>
-        <div className="mt-4"><PricingComparisonPanel key={dealNumber} /></div>
+        <div className="mt-4"><OfferComparisonViews key={dealNumber}
+          allowTiming={flow === "purchase" && fields.borrowingRehabFunds === "yes"}
+          dealKey={JSON.stringify([fields.purchasePrice, fields.collateralPropertyAddress])}
+        /></div>
       </details>}
     </div>
   );
