@@ -1,0 +1,108 @@
+/** @vitest-environment jsdom */
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { computePricingComparison } from "@/lib/tools/pricing-comparison";
+import { PricingComparisonPanel } from "./pricing-comparison-panel";
+import { downloadPricingComparisonPdf } from "./pricing-comparison-pdf";
+
+vi.mock("./pricing-comparison-pdf", () => ({ downloadPricingComparisonPdf: vi.fn() }));
+const pdf = vi.mocked(downloadPricingComparisonPdf);
+const copy = vi.fn(async (_text: string) => undefined);
+const input = (id: string, value: string) => fireEvent.change(screen.getByTestId("pc-" + id), { target: { value } });
+const copyButton = () => screen.getByTestId("pc-copy-email");
+const pdfButton = () => screen.getByTestId("pc-download-pdf");
+const gap = () => screen.queryByTestId("pc-pricing-gap");
+
+function completeUnless(skip = "comp-admin") {
+  for (const [id, value] of Object.entries({
+    "initial-loan": "$180,000", holdback: "50,000", duration: "8",
+    "t1f-rate": "8.5%", "t1f-points": ".5", "t1f-admin": "$1,195",
+    "comp-rate": "10", "comp-points": "1", "comp-admin": "$0.00",
+  })) if (id !== skip) input(id, value);
+}
+
+beforeEach(() => {
+  pdf.mockClear();
+  copy.mockClear();
+  vi.stubGlobal("ClipboardItem", undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copy } });
+});
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(navigator, "clipboard");
+  vi.unstubAllGlobals();
+});
+
+describe("pricing comparison readiness", () => {
+  it("shows known amounts while withholding differences and exports until the other fee is entered", async () => {
+    render(<PricingComparisonPanel />);
+    completeUnless();
+    expect(screen.getByTestId("pc-comp-total-loan")).toHaveTextContent("$230,000");
+    expect(screen.getByText("Enter other lender’s admin fees.")).toBeInTheDocument();
+    const otherSide = within(screen.getByRole("group", { name: "Competitor Loan Economics" }));
+    expect(otherSide.getAllByText("Not available", { exact: true })).toHaveLength(2);
+    expect(gap()).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pc-upfront-savings")).not.toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    expect(pdfButton()).toBeDisabled();
+    fireEvent.click(copyButton());
+    fireEvent.click(pdfButton());
+    expect(copy).not.toHaveBeenCalled();
+    expect(pdf).not.toHaveBeenCalled();
+
+    input("comp-admin", "$0.00");
+    expect(gap()).toBeVisible();
+    expect(copyButton()).toBeEnabled();
+    expect(pdfButton()).toBeEnabled();
+    fireEvent.click(copyButton());
+    fireEvent.click(pdfButton());
+    await waitFor(() => expect(copy).toHaveBeenCalledOnce());
+    expect(pdf).toHaveBeenCalledOnce();
+    expect(pdf.mock.calls[0][0]).toEqual({
+      result: computePricingComparison({
+        purchasePrice: 0, initialLoanAmount: 180000, holdbackAmount: 50000, avgHoldbackDisbursedFraction: .5,
+        loanDurationMonths: 8,
+        t1f: { structure: "non_dutch", leveragePercentOfPurchase: null, ratePercent: 8.5, originationPointsPercent: .5, adminFees: 1195 },
+        competitor: { structure: "dutch", leveragePercentOfPurchase: null, ratePercent: 10, originationPointsPercent: 1, adminFees: 0 },
+      }),
+      loanDurationMonths: 8, t1fRatePercent: 8.5, competitorRatePercent: 10,
+    });
+
+    input("comp-admin", "15,00");
+    expect(screen.getByTestId("pc-comp-admin")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByTestId("pc-comp-admin")).toHaveAccessibleDescription("Enter a valid value for this field.");
+    expect(gap()).not.toBeInTheDocument();
+    expect(pdfButton()).toBeDisabled();
+  });
+
+  it("requires a purchase price when using leverage, with no fallback for invalid leverage", () => {
+    render(<PricingComparisonPanel />);
+    completeUnless("");
+    input("comp-leverage", "95");
+    expect(screen.getByTestId("pc-comp-total-loan")).toHaveTextContent("Not available");
+    expect(pdfButton()).toBeDisabled();
+    input("purchase-price", "200000");
+    expect(screen.getByTestId("pc-comp-total-loan")).toHaveTextContent("$240,000");
+    expect(pdfButton()).toBeEnabled();
+    input("comp-leverage", "ninety");
+    expect(screen.getByTestId("pc-comp-total-loan")).toHaveTextContent("Not available");
+    expect(pdfButton()).toBeDisabled();
+    input("comp-leverage", "");
+    expect(screen.getByTestId("pc-comp-total-loan")).toHaveTextContent("$230,000");
+    expect(pdfButton()).toBeEnabled();
+  });
+
+  it("does not require a draw assumption with confirmed zero holdback and still requires a valid duration", () => {
+    render(<PricingComparisonPanel />);
+    completeUnless("");
+    input("avg-holdback", "");
+    expect(pdfButton()).toBeDisabled();
+    input("holdback", "0");
+    input("t1f-points", "0");
+    input("comp-rate", "0");
+    expect(pdfButton()).toBeEnabled();
+    input("duration", "0");
+    expect(pdfButton()).toBeDisabled();
+    expect(screen.getByTestId("pc-duration")).toHaveAttribute("aria-invalid", "true");
+  });
+});
