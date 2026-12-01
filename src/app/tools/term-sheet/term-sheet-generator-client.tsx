@@ -24,6 +24,7 @@ import {
 import { useDealFormSession } from "../shared/use-deal-form-session";
 import { todayLocalYmd } from "../shared/closing-date";
 import { PricingComparisonPanel } from "./pricing-comparison-panel";
+import { RefinancePurpose } from "./refinance-purpose";
 import { RefinanceDealFields, normalizedRefinanceFields, validateRefinanceFields } from "./refinance-deal-fields";
 import { TermSheetPreview } from "./term-sheet-preview";
 import type { TermSheetLocalMetadata } from "./term-sheet-types";
@@ -63,7 +64,9 @@ function focusGeneratedReview(section: HTMLElement | null) {
 }
 
 export function TermSheetGeneratorClient({ calculator }: { calculator?: PurchaseSuggestionPolicy }) {
-  const { flow, setFlow, fields, setFields, resumedDraft, clearSession } = useDealFormSession();
+  const { flow, setFlow, fields, setFields, resumedDraft, clearSession,
+    purchaseReimbursementReview: review, setPurchaseReimbursementReview } = useDealFormSession();
+  const quoteGeneration = useRef(0);
   const [metadata, setMetadata] = useState<TermSheetLocalMetadata>(() => ({
     ...EMPTY_METADATA,
     preparedDate: todayLocalYmd(),
@@ -153,6 +156,18 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
     bumpToEditing();
   };
 
+  const onRefinancePurposeChange = (nextReview: boolean) => {
+    // A response that arrives after the rep chose Pricing review is no longer usable,
+    // even if they return to standard refinance with exactly the same inputs.
+    quoteGeneration.current++;
+    setSuccessPayload(null);
+    setError4xx(null);
+    setError5xx(null);
+    setClientHint(null);
+    setPhase("editing");
+    setPurchaseReimbursementReview(nextReview);
+  };
+
   const onBorrowingRehabChange = (next: "yes" | "no") => {
     setFields((f) =>
       applyPurchaseRequestedLoanSuggestion({ ...f, borrowingRehabFunds: next }, flow),
@@ -162,6 +177,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
   };
 
   const runAnalyze = useCallback(async () => {
+    if (review) return;
     if (flow === "refinance") {
       const issue = validateRefinanceFields(fields);
       if (issue) {
@@ -181,6 +197,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
     setError5xx(null);
     setSuccessPayload(null);
     setPhase("submitting");
+    const generation = ++quoteGeneration.current;
 
     try {
       const res = await fetch("/api/deal/analyze", {
@@ -193,6 +210,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
       });
 
       const text = await res.text();
+      if (generation !== quoteGeneration.current) return;
       let parsed: unknown;
       try {
         parsed = JSON.parse(text);
@@ -223,10 +241,11 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
       setError5xx(`Server error (HTTP ${res.status}).`);
       setPhase("error_5xx");
     } catch (e) {
+      if (generation !== quoteGeneration.current) return;
       setError5xx(e instanceof Error ? e.message : "Network error.");
       setPhase("error_5xx");
     }
-  }, [flow, fields]);
+  }, [flow, fields, review]);
 
   function handleClearSavedDealInputs() {
     clearSession();
@@ -242,7 +261,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
 
   // The export must always describe the inputs that produced the engine response,
   // including the closing date used for the per-diem calculation.
-  const previewIsCurrent = successPayload !== null
+  const previewIsCurrent = !review && successPayload !== null
     && successPayload.request.deal.purpose === flow
     && (Object.keys(fields) as (keyof LoanAssistantFields)[]).every(
       (key) => (fields[key] ?? "") === (successPayload.fields[key] ?? ""),
@@ -339,7 +358,9 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
           </div>
         </fieldset>
 
-        <label className="flex flex-col gap-1 text-sm">
+        {flow === "refinance" && <RefinancePurpose review={review} onChange={onRefinancePurposeChange} />}
+
+        {!review && <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium text-zinc-800 dark:text-zinc-200">
             Subject property address{" "}
             <span className="font-normal text-zinc-500">(optional)</span>
@@ -356,7 +377,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
           <span className="text-xs text-zinc-500 dark:text-zinc-400">
             Optional — appears on the printed deal sheet when provided.
           </span>
-        </label>
+        </label>}
 
         {flow === "purchase" ? (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -541,6 +562,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         ) : (
           <RefinanceDealFields
             fields={fields}
+            review={review}
             disabled={disabled}
             onChange={(patch) => {
               setFields((previous) => ({ ...previous, ...patch }));
@@ -572,23 +594,23 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
 
         {flow === "purchase" ? documentDetails : null}
 
-        {clientHint ? (
+        {!review && clientHint ? (
           <p className="text-sm text-amber-800 dark:text-amber-200" role="status">
             {clientHint}
           </p>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-3">
+        {!review && <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" data-testid="ts-generate-button" disabled={disabled}>
             {phase === "submitting" ? "Generating preview…" : needsUpdate ? "Update preview" : "Generate preview"}
           </Button>
           {needsUpdate ? (
             <span className="text-sm font-medium text-amber-800" role="status">Terms changed. Update the preview to copy or download the new figures.</span>
           ) : null}
-        </div>
+        </div>}
       </form>
 
-      {phase === "submitting" ? (
+      {!review && phase === "submitting" ? (
         <p
           className="text-sm font-medium text-zinc-700 dark:text-zinc-300"
           role="status"
@@ -598,7 +620,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         </p>
       ) : null}
 
-      {error4xx && phase === "error_4xx" ? (
+      {!review && error4xx && phase === "error_4xx" ? (
         <div
           data-testid="ts-error-4xx"
           className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-100"
@@ -625,7 +647,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         </div>
       ) : null}
 
-      {error5xx && phase === "error_5xx" ? (
+      {!review && error5xx && phase === "error_5xx" ? (
         <div
           data-testid="ts-error-5xx"
           className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-100"
@@ -652,10 +674,10 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         </section>
       ) : null}
 
-      <details className="rounded-xl border border-zinc-200 bg-white p-4" open={flow === "purchase" ? true : undefined}>
+      {!review && <details className="rounded-xl border border-zinc-200 bg-white p-4" open={flow === "purchase" ? true : undefined}>
         <summary className="cursor-pointer text-sm font-semibold">Compare another offer</summary>
         <div className="mt-4"><PricingComparisonPanel key={dealNumber} /></div>
-      </details>
+      </details>}
     </div>
   );
 }

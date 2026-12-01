@@ -26,8 +26,10 @@ export function useDealFormSession(
   initialFlow: LoanAssistantFlow = "purchase",
 ): {
   flow: LoanAssistantFlow;
-  setFlow: Dispatch<SetStateAction<LoanAssistantFlow>>;
+  setFlow: (next: LoanAssistantFlow) => void;
   fields: LoanAssistantFields;
+  purchaseReimbursementReview: boolean;
+  setPurchaseReimbursementReview: (enabled: boolean) => void;
   resumedDraft: { flow: LoanAssistantFlow; address: string } | null;
   setFields: Dispatch<SetStateAction<LoanAssistantFields>>;
   /** Clears tab session storage and resets flow/fields in this tab (and any other listeners). */
@@ -35,8 +37,9 @@ export function useDealFormSession(
 } {
   const hydrated = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
   const [snapshot] = useState(loadDealFormSession);
-  const [flow, setFlow] = useState(snapshot?.flow ?? initialFlow);
+  const [flow, setCurrentFlow] = useState(snapshot?.flow ?? initialFlow);
   const [fields, setFields] = useState(snapshot?.fields ?? DEFAULT_DEAL_FORM_FIELDS);
+  const [review, setReview] = useState(snapshot?.purchaseReimbursementReview === true);
   const [resumedDraft, setResumedDraft] = useState<{
     flow: LoanAssistantFlow;
     address: string;
@@ -48,12 +51,13 @@ export function useDealFormSession(
     const onExternal = () => {
       const next = loadDealFormSession();
       skipNextPersist.current = true;
+      setReview(next?.purchaseReimbursementReview === true);
       if (next) {
-        setFlow(next.flow);
+        setCurrentFlow(next.flow);
         setFields(next.fields);
       } else {
         setResumedDraft(null);
-        setFlow(initialFlow);
+        setCurrentFlow(initialFlow);
         setFields({ ...DEFAULT_DEAL_FORM_FIELDS });
       }
     };
@@ -69,10 +73,17 @@ export function useDealFormSession(
       return;
     }
     const t = window.setTimeout(() => {
-      writeDealFormSession({ flow, fields });
+      writeDealFormSession({ flow, fields, purchaseReimbursementReview: review || undefined });
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [flow, fields, hydrated]);
+  }, [flow, fields, hydrated, review]);
+
+  // Save this routing choice immediately with the current draft, even if the rep
+  // reloads before the normal input debounce. It is separate from pricing fields.
+  function setPurchaseReimbursementReview(enabled: boolean) {
+    setReview(enabled);
+    writeDealFormSession({ flow, fields, purchaseReimbursementReview: enabled || undefined });
+  }
 
   const clearSession = useCallback(() => {
     clearDealFormSession();
@@ -81,8 +92,13 @@ export function useDealFormSession(
   return {
     flow: hydrated ? flow : initialFlow,
     fields: hydrated ? fields : DEFAULT_DEAL_FORM_FIELDS,
+    purchaseReimbursementReview: hydrated && flow === "refinance" && review,
+    setPurchaseReimbursementReview,
     resumedDraft: hydrated ? resumedDraft : null,
-    setFlow,
+    setFlow: (next) => {
+      if (next === "purchase") setReview(false);
+      setCurrentFlow(next);
+    },
     setFields,
     clearSession,
   };

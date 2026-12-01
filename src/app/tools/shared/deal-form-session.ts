@@ -31,6 +31,8 @@ export const DEFAULT_DEAL_FORM_FIELDS: LoanAssistantFields = {
 export type DealFormSessionPayload = {
   flow: LoanAssistantFlow;
   fields: LoanAssistantFields;
+  /** Term Sheet UI only; never part of a deal analysis request. */
+  purchaseReimbursementReview?: true;
 };
 
 function isLoanAssistantFlow(v: unknown): v is LoanAssistantFlow {
@@ -122,6 +124,7 @@ export function loadDealFormSession(): DealFormSessionPayload | null {
     return {
       flow: o.flow,
       fields: o.flow === "purchase" ? { ...fields, refinanceScenario: "" } : fields,
+      ...(o.flow === "refinance" && o.purchaseReimbursementReview === true ? { purchaseReimbursementReview: true } : {}),
     };
   } catch {
     return null;
@@ -136,7 +139,8 @@ export function writeDealFormSession(payload: DealFormSessionPayload): void {
     window.sessionStorage.setItem(
       DEAL_FORM_SESSION_STORAGE_KEY,
       JSON.stringify({
-        ...payload,
+        flow: payload.flow,
+        ...(payload.flow === "refinance" && payload.purchaseReimbursementReview ? { purchaseReimbursementReview: true } : {}),
         fields: payload.flow === "purchase"
           ? { ...payload.fields, refinanceScenario: "" }
           : payload.fields,
