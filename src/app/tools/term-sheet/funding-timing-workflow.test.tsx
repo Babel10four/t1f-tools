@@ -163,6 +163,11 @@ describe("Funding timing through the Term Sheet Creator", () => {
     await screen.findByTestId("ts-export-bar");
     enter(screen.getByTestId("pc-initial-loan"), "275000");
     enter(screen.getByTestId("pc-holdback"), "45000");
+    for (const [id, value] of [
+      ["pc-duration", "8"],
+      ["pc-t1f-rate", "8.5"], ["pc-t1f-points", "0.5"], ["pc-t1f-admin", "1195"],
+      ["pc-comp-rate", "10"], ["pc-comp-points", "1"], ["pc-comp-admin", "0"],
+    ]) enter(screen.getByTestId(id), value);
 
     const exportBoth = () => {
       for (const id of ["ts-copy-summary", "ts-download-pdf", "pc-copy-email", "pc-download-pdf"]) fireEvent.click(screen.getByTestId(id));

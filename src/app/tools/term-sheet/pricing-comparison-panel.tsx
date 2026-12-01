@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { formatMoneyWholeDollars } from "../loan-structuring-assistant/display-helpers";
@@ -14,6 +14,7 @@ import {
   type PricingComparisonExportInput,
 } from "./pricing-comparison-export";
 import { downloadPricingComparisonPdf } from "./pricing-comparison-pdf";
+import { getComparisonReadiness } from "./pricing-comparison-readiness";
 
 /** Rich-HTML clipboard write (so it pastes into email as a table) with plain-text fallbacks. */
 async function copyRichOrPlain(html: string, plain: string): Promise<boolean> {
@@ -55,22 +56,6 @@ async function copyRichOrPlain(html: string, plain: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/** Tolerant parse: strips `$`, commas, spaces, `%`. Returns 0 for blank/invalid. */
-function parseNum(raw: string): number {
-  const cleaned = raw.replace(/[$,%\s]/g, "");
-  if (cleaned === "") return 0;
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? n : 0;
-}
-
-/** Like `parseNum` but returns `null` for blank/invalid, so leverage stays optional. */
-function parseOptionalNum(raw: string): number | null {
-  const cleaned = raw.replace(/[$,%\s]/g, "");
-  if (cleaned === "") return null;
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? n : null;
 }
 
 type SideFields = {
@@ -116,58 +101,21 @@ export function PricingComparisonPanel() {
   const [t1f, setT1f] = useState<SideFields>(T1F_DEFAULT);
   const [competitor, setCompetitor] = useState<SideFields>(COMPETITOR_DEFAULT);
 
-  const result = useMemo(
-    () =>
-      computePricingComparison({
-        purchasePrice: parseNum(purchasePrice),
-        initialLoanAmount: parseNum(initialLoanAmount),
-        holdbackAmount: parseNum(holdbackAmount),
-        avgHoldbackDisbursedFraction: parseNum(avgHoldbackDisbursedPct) / 100,
-        loanDurationMonths: parseNum(loanDurationMonths),
-        t1f: {
-          structure: t1f.structure,
-          leveragePercentOfPurchase: parseOptionalNum(t1f.leveragePercentOfPurchase),
-          ratePercent: parseNum(t1f.ratePercent),
-          originationPointsPercent: parseNum(t1f.originationPointsPercent),
-          adminFees: parseNum(t1f.adminFees),
-        },
-        competitor: {
-          structure: competitor.structure,
-          leveragePercentOfPurchase: parseOptionalNum(
-            competitor.leveragePercentOfPurchase,
-          ),
-          ratePercent: parseNum(competitor.ratePercent),
-          originationPointsPercent: parseNum(competitor.originationPointsPercent),
-          adminFees: parseNum(competitor.adminFees),
-        },
-      }),
-    [
-      purchasePrice,
-      initialLoanAmount,
-      holdbackAmount,
-      avgHoldbackDisbursedPct,
-      loanDurationMonths,
-      t1f,
-      competitor,
-    ],
-  );
-
+  const readiness = useMemo(() => getComparisonReadiness({
+    purchasePrice, initialLoanAmount, holdbackAmount, avgHoldbackDisbursedPct,
+    loanDurationMonths, t1f, competitor,
+  }), [purchasePrice, initialLoanAmount, holdbackAmount, avgHoldbackDisbursedPct, loanDurationMonths, t1f, competitor]);
+  const result = useMemo(() => computePricingComparison(readiness.model), [readiness]);
   const [copied, setCopied] = useState(false);
+  const exportInput: PricingComparisonExportInput | null = readiness.readyToShare ? {
+    result,
+    loanDurationMonths: readiness.model.loanDurationMonths,
+    t1fRatePercent: readiness.model.t1f.ratePercent,
+    competitorRatePercent: readiness.model.competitor.ratePercent,
+  } : null;
 
-  const exportInput: PricingComparisonExportInput = useMemo(
-    () => ({
-      result,
-      loanDurationMonths: parseNum(loanDurationMonths),
-      t1fRatePercent: parseNum(t1f.ratePercent),
-      competitorRatePercent: parseNum(competitor.ratePercent),
-    }),
-    [result, loanDurationMonths, t1f.ratePercent, competitor.ratePercent],
-  );
-
-  const hasData =
-    result.t1f.totalLoanAmount > 0 || result.competitor.totalLoanAmount > 0;
-
-  const onCopyForEmail = useCallback(async () => {
+  async function onCopyForEmail() {
+    if (!exportInput) return;
     const ok = await copyRichOrPlain(
       buildPricingComparisonEmailHtml(exportInput),
       buildPricingComparisonPlainText(exportInput),
@@ -178,11 +126,26 @@ export function PricingComparisonPanel() {
     } else {
       window.alert("Could not copy. Select the on-screen values manually or try HTTPS.");
     }
-  }, [exportInput]);
+  }
 
-  const onDownloadPdf = useCallback(() => {
-    void downloadPricingComparisonPdf(exportInput);
-  }, [exportInput]);
+  function onDownloadPdf() {
+    if (exportInput) void downloadPricingComparisonPdf(exportInput);
+  }
+
+  function validation(id: string) {
+    const isInvalid = readiness.fields[id]?.status === "invalid";
+    return { "aria-invalid": isInvalid || undefined, "aria-describedby": isInvalid ? id + "-error" : undefined };
+  }
+
+  function error(id: string) {
+    return readiness.fields[id]?.status === "invalid" ? (
+      <span id={id + "-error"} className="text-xs text-red-700 dark:text-red-300">
+        Enter a valid value for this field.
+      </span>
+    ) : null;
+  }
+
+  const known = (ready: boolean, value: number) => ready ? formatMoneyWholeDollars(value) : "Not available";
 
   const setSide =
     (
@@ -217,15 +180,15 @@ export function PricingComparisonPanel() {
               size="sm"
               data-testid="pc-copy-email"
               onClick={() => void onCopyForEmail()}
-              disabled={!hasData}
+              disabled={!exportInput}
             >
-              {copied ? "Copied" : "Copy for email"}
+              {copied && exportInput ? "Copied" : "Copy for email"}
             </Button>
             <Button
               size="sm"
               data-testid="pc-download-pdf"
               onClick={onDownloadPdf}
-              disabled={!hasData}
+              disabled={!exportInput}
             >
               Download PDF
             </Button>
@@ -235,8 +198,18 @@ export function PricingComparisonPanel() {
           Enter the competitor&apos;s pricing and terms alongside T1F&apos;s to estimate the
           borrower&apos;s savings. Set a purchase price to compare leverage — e.g. a competitor
           offering 90%, 95%, or 100% of the purchase price. Illustrative and non-binding — interest
-          is a simple estimate, not an amortization schedule. Export hides internal-only figures.
+          is a simple estimate, not an amortization schedule. Check both loan structures and the draw assumption before sharing. Export hides internal-only figures.
         </p>
+        {!readiness.readyToShare && (
+          <div className="rounded-lg border border-zinc-300 bg-zinc-50 p-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <p className="font-medium" aria-live="polite">Comparison not ready to share</p>
+            <p className="mt-1">Complete both offers to see savings or export. Enter 0 for confirmed zero fees or points.</p>
+            {readiness.messages.length > 0 && <details className="mt-2">
+              <summary className="cursor-pointer">What’s missing or invalid?</summary>
+              <ul className="ml-5 mt-1 list-disc">{readiness.messages.map(message => <li key={message}>{message}</li>)}</ul>
+            </details>}
+          </div>
+        )}
       </header>
 
       {/* Loan Information */}
@@ -249,62 +222,72 @@ export function PricingComparisonPanel() {
             <span className={labelSpanClass}>Purchase price</span>
             <input
               data-testid="pc-purchase-price"
+              {...validation("pc-purchase-price")}
               value={purchasePrice}
               onChange={(e) => setPurchasePrice(e.target.value)}
               inputMode="decimal"
               placeholder="e.g. 300000"
               className={inputClass}
             />
+            {error("pc-purchase-price")}
             <span className="text-xs text-zinc-500 dark:text-zinc-400">
-              Drives each side&apos;s acquisition loan when a leverage % is set below.
+              Required if you enter a purchase leverage percentage.
             </span>
           </label>
           <label className={labelClass}>
             <span className={labelSpanClass}>Acquisition loan amount</span>
             <input
               data-testid="pc-initial-loan"
+              {...validation("pc-initial-loan")}
               value={initialLoanAmount}
               onChange={(e) => setInitialLoanAmount(e.target.value)}
               inputMode="decimal"
               placeholder="e.g. 250000"
               className={inputClass}
             />
+            {error("pc-initial-loan")}
             <span className="text-xs text-zinc-500 dark:text-zinc-400">
-              Used for a side only when it has no leverage % set.
+              Used for either side without a leverage percentage.
             </span>
           </label>
           <label className={labelClass}>
-            <span className={labelSpanClass}>Holdback amount</span>
+            <span className={labelSpanClass}>Holdback amount (enter 0 if none)</span>
             <input
               data-testid="pc-holdback"
+              {...validation("pc-holdback")}
               value={holdbackAmount}
               onChange={(e) => setHoldbackAmount(e.target.value)}
               inputMode="decimal"
               placeholder="e.g. 50000"
               className={inputClass}
             />
+            {error("pc-holdback")}
           </label>
           <label className={labelClass}>
             <span className={labelSpanClass}>Avg % holdback disbursed in term</span>
             <input
               data-testid="pc-avg-holdback"
+              {...validation("pc-avg-holdback")}
               value={avgHoldbackDisbursedPct}
               onChange={(e) => setAvgHoldbackDisbursedPct(e.target.value)}
               inputMode="decimal"
               placeholder="e.g. 50"
               className={inputClass}
             />
+            {error("pc-avg-holdback")}
           </label>
           <label className={labelClass}>
             <span className={labelSpanClass}>Loan duration (months)</span>
             <input
               data-testid="pc-duration"
+              {...validation("pc-duration")}
               value={loanDurationMonths}
               onChange={(e) => setLoanDurationMonths(e.target.value)}
               inputMode="numeric"
               placeholder="e.g. 8"
               className={inputClass}
             />
+            {error("pc-duration")}
           </label>
         </div>
       </fieldset>
@@ -335,12 +318,14 @@ export function PricingComparisonPanel() {
             <span className={labelSpanClass}>Leverage (% of purchase price)</span>
             <input
               data-testid="pc-t1f-leverage"
+              {...validation("pc-t1f-leverage")}
               value={t1f.leveragePercentOfPurchase}
               onChange={setSide(setT1f, "leveragePercentOfPurchase")}
               inputMode="decimal"
               placeholder="e.g. 90"
               className={inputClass}
             />
+            {error("pc-t1f-leverage")}
             <span className="text-xs text-zinc-500 dark:text-zinc-400">
               Optional — leave blank to use the acquisition loan amount above.
             </span>
@@ -350,72 +335,78 @@ export function PricingComparisonPanel() {
               <span className={labelSpanClass}>Rate (%)</span>
               <input
                 data-testid="pc-t1f-rate"
+                {...validation("pc-t1f-rate")}
                 value={t1f.ratePercent}
                 onChange={setSide(setT1f, "ratePercent")}
                 inputMode="decimal"
                 placeholder="e.g. 8.5"
                 className={inputClass}
               />
+              {error("pc-t1f-rate")}
             </label>
             <label className={labelClass}>
               <span className={labelSpanClass}>Origination points (%)</span>
               <input
                 data-testid="pc-t1f-points"
+                {...validation("pc-t1f-points")}
                 value={t1f.originationPointsPercent}
                 onChange={setSide(setT1f, "originationPointsPercent")}
                 inputMode="decimal"
                 placeholder="e.g. 0.5"
                 className={inputClass}
               />
+              {error("pc-t1f-points")}
             </label>
             <label className={labelClass}>
               <span className={labelSpanClass}>Admin fees ($)</span>
               <input
                 data-testid="pc-t1f-admin"
+                {...validation("pc-t1f-admin")}
                 value={t1f.adminFees}
                 onChange={setSide(setT1f, "adminFees")}
                 inputMode="decimal"
                 placeholder="e.g. 1195"
                 className={inputClass}
               />
+              {error("pc-t1f-admin")}
             </label>
           </div>
           <dl className="mt-1 space-y-0 text-sm">
             <ResultRow
               label="Acquisition loan"
-              value={formatMoneyWholeDollars(result.t1f.acquisitionLoanAmount)}
+              value={known(readiness.t1f.acquisition, result.t1f.acquisitionLoanAmount)}
             />
             <ResultRow
               label="Total loan amount"
-              value={formatMoneyWholeDollars(result.t1f.totalLoanAmount)}
+              value={known(readiness.t1f.totalLoan, result.t1f.totalLoanAmount)}
               testId="pc-t1f-total-loan"
             />
-            {result.t1f.borrowerDownPayment !== null ? (
+            {readiness.t1f.downPayment && result.t1f.borrowerDownPayment !== null ? (
               <ResultRow
                 label="Borrower down payment"
                 value={formatMoneyWholeDollars(result.t1f.borrowerDownPayment)}
               />
             ) : null}
-            <ResultRow label="Interest" value={formatMoneyWholeDollars(result.t1f.interest)} />
+            <ResultRow label="Interest" value={known(readiness.t1f.interest, result.t1f.interest)} />
             <ResultRow
               label="Origination points"
-              value={formatMoneyWholeDollars(result.t1f.originationPointsDollars)}
+              value={known(readiness.t1f.origination, result.t1f.originationPointsDollars)}
             />
-            <ResultRow label="Admin fees" value={formatMoneyWholeDollars(result.t1f.adminFees)} />
+            <ResultRow label="Admin fees" value={known(readiness.t1f.admin, result.t1f.adminFees)} />
             <ResultRow
               label="Total interest, points & fees"
-              value={formatMoneyWholeDollars(result.t1f.totalInterestPointsFees)}
+              value={known(readiness.t1f.cost, result.t1f.totalInterestPointsFees)}
               emphasis
             />
             <ResultRow
               label="T1F revenue"
-              value={formatMoneyWholeDollars(result.t1f.revenue)}
+              value={known(readiness.t1f.revenue, result.t1f.revenue)}
               highlight
               testId="pc-t1f-revenue"
             />
             <ResultRow
               label="Adjusted total interest, points & fees"
-              value={formatMoneyWholeDollars(result.t1f.adjustedTotalInterestPointsFees)}
+              value={known(readiness.t1f.cost, result.t1f.adjustedTotalInterestPointsFees)}
             />
           </dl>
         </fieldset>
@@ -441,12 +432,14 @@ export function PricingComparisonPanel() {
             <span className={labelSpanClass}>Leverage (% of purchase price)</span>
             <input
               data-testid="pc-comp-leverage"
+              {...validation("pc-comp-leverage")}
               value={competitor.leveragePercentOfPurchase}
               onChange={setSide(setCompetitor, "leveragePercentOfPurchase")}
               inputMode="decimal"
               placeholder="e.g. 100"
               className={inputClass}
             />
+            {error("pc-comp-leverage")}
             <span className="text-xs text-zinc-500 dark:text-zinc-400">
               Optional — leave blank to use the acquisition loan amount above.
             </span>
@@ -456,47 +449,53 @@ export function PricingComparisonPanel() {
               <span className={labelSpanClass}>Rate (%)</span>
               <input
                 data-testid="pc-comp-rate"
+                {...validation("pc-comp-rate")}
                 value={competitor.ratePercent}
                 onChange={setSide(setCompetitor, "ratePercent")}
                 inputMode="decimal"
                 placeholder="e.g. 8.5"
                 className={inputClass}
               />
+              {error("pc-comp-rate")}
             </label>
             <label className={labelClass}>
               <span className={labelSpanClass}>Origination points (%)</span>
               <input
                 data-testid="pc-comp-points"
+                {...validation("pc-comp-points")}
                 value={competitor.originationPointsPercent}
                 onChange={setSide(setCompetitor, "originationPointsPercent")}
                 inputMode="decimal"
                 placeholder="e.g. 0.5"
                 className={inputClass}
               />
+              {error("pc-comp-points")}
             </label>
             <label className={labelClass}>
               <span className={labelSpanClass}>Admin fees ($)</span>
               <input
                 data-testid="pc-comp-admin"
+                {...validation("pc-comp-admin")}
                 value={competitor.adminFees}
                 onChange={setSide(setCompetitor, "adminFees")}
                 inputMode="decimal"
                 placeholder="e.g. 1195"
                 className={inputClass}
               />
+              {error("pc-comp-admin")}
             </label>
           </div>
           <dl className="mt-1 space-y-0 text-sm">
             <ResultRow
               label="Acquisition loan"
-              value={formatMoneyWholeDollars(result.competitor.acquisitionLoanAmount)}
+              value={known(readiness.competitor.acquisition, result.competitor.acquisitionLoanAmount)}
             />
             <ResultRow
               label="Total loan amount"
-              value={formatMoneyWholeDollars(result.competitor.totalLoanAmount)}
+              value={known(readiness.competitor.totalLoan, result.competitor.totalLoanAmount)}
               testId="pc-comp-total-loan"
             />
-            {result.competitor.borrowerDownPayment !== null ? (
+            {readiness.competitor.downPayment && result.competitor.borrowerDownPayment !== null ? (
               <ResultRow
                 label="Borrower down payment"
                 value={formatMoneyWholeDollars(result.competitor.borrowerDownPayment)}
@@ -504,19 +503,19 @@ export function PricingComparisonPanel() {
             ) : null}
             <ResultRow
               label="Interest"
-              value={formatMoneyWholeDollars(result.competitor.interest)}
+              value={known(readiness.competitor.interest, result.competitor.interest)}
             />
             <ResultRow
               label="Origination points"
-              value={formatMoneyWholeDollars(result.competitor.originationPointsDollars)}
+              value={known(readiness.competitor.origination, result.competitor.originationPointsDollars)}
             />
             <ResultRow
               label="Admin fees"
-              value={formatMoneyWholeDollars(result.competitor.adminFees)}
+              value={known(readiness.competitor.admin, result.competitor.adminFees)}
             />
             <ResultRow
               label="Total interest, points & fees"
-              value={formatMoneyWholeDollars(result.competitor.totalInterestPointsFees)}
+              value={known(readiness.competitor.cost, result.competitor.totalInterestPointsFees)}
               emphasis
             />
           </dl>
@@ -524,7 +523,7 @@ export function PricingComparisonPanel() {
       </div>
 
       {/* Comparison */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      {readiness.readyToShare && <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-lg border-2 border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
             Pricing Gap
@@ -553,7 +552,7 @@ export function PricingComparisonPanel() {
             Difference in upfront points &amp; fees (competitor minus T1F).
           </p>
         </div>
-      </div>
+      </div>}
     </section>
   );
 }
