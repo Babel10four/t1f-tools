@@ -10,6 +10,7 @@ export { normalizedRefinanceFields, validateRefinanceFields } from "./refinance-
 type Props = {
   fields: LoanAssistantFields;
   disabled: boolean;
+  review: boolean;
   onChange: (patch: Partial<LoanAssistantFields>) => void;
 };
 
@@ -64,11 +65,13 @@ function MoneyRow({ label, amount, prominent }: { label: string; amount: number 
   );
 }
 
-export function RefinanceDealFields({ fields, disabled, onChange }: Props) {
+export function RefinanceDealFields({ fields, disabled, onChange, review }: Props) {
   // Existing drafts store the total commitment. Reopen them exactly as entered.
   const [totalMode, setTotalMode] = useState(() => Boolean(fields.requestedLoanAmount.trim()));
   const [selfFunded, setSelfFunded] = useState(false);
   const [splitEdit, setSplitEdit] = useState<{ raw: string; total: string; rehab: string } | null>(null);
+  // Preserve the rep's entry mode without rendering any quote fields during handoff.
+  if (review) return null;
   const normalized = normalizedRefinanceFields(fields);
   const hasSelfFundedWork = selfFunded || Number(normalized.rehabBudget) !== 0;
   const choice: RehabChoice = fields.borrowingRehabFunds === "yes" ? "financed"
@@ -158,10 +161,6 @@ export function RefinanceDealFields({ fields, disabled, onChange }: Props) {
             </p>
           </div>
         )}
-        <details className="text-xs text-[var(--text-muted)]">
-          <summary className="w-fit cursor-pointer font-medium">Is this a delayed purchase?</summary>
-          <p className="mt-1">If the borrower is seeking reimbursement for a recent purchase, confirm the applicable delayed purchase terms with the pricing team.</p>
-        </details>
       </section>
 
       <section id="refi-funding" tabIndex={-1} className="border-t border-[var(--border-subtle)] pt-5">
