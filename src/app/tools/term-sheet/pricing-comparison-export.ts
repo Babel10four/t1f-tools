@@ -8,12 +8,12 @@
  */
 
 import {
-  type LoanStructure,
   type PricingComparisonResult,
   type SidePricingResult,
 } from "@/lib/tools/pricing-comparison";
 import { PRICING_COMPARISON_DISCLAIMER } from "@/lib/tools/disclaimer-copy";
 import { formatMoneyWholeDollars } from "../loan-structuring-assistant/display-helpers";
+import { interestMethodLabel, interestMethods, loanDurationLabel } from "./pricing-comparison-copy";
 
 export type PricingComparisonExportInput = {
   result: PricingComparisonResult;
@@ -26,12 +26,6 @@ export type ExportRow = { label: string; value: string };
 
 export const T1F_LABEL = "Tier One Funding";
 export const COMPETITOR_LABEL = "Competitor";
-
-function structureLabel(structure: LoanStructure): string {
-  return structure === "dutch"
-    ? "Term (interest on full balance)"
-    : "Draw (interest on funds drawn)";
-}
 
 /** Trim trailing zeros so 8.500 -> "8.5%" and 0 -> "0%". */
 function formatRate(ratePercent: number): string {
@@ -53,8 +47,8 @@ export function buildPricingComparisonLoanInfoRows(
     });
   }
   rows.push({
-    label: "Loan duration",
-    value: `${input.loanDurationMonths} months`,
+    label: loanDurationLabel,
+    value: String(input.loanDurationMonths),
   });
   return rows;
 }
@@ -65,7 +59,7 @@ export function buildPricingComparisonSideRows(
   ratePercent: number,
 ): ExportRow[] {
   const rows: ExportRow[] = [];
-  rows.push({ label: "Loan type", value: structureLabel(side.structure) });
+  rows.push({ label: interestMethodLabel, value: interestMethods[side.structure].label });
   rows.push({
     label: "Total loan amount",
     value: formatMoneyWholeDollars(side.totalLoanAmount),

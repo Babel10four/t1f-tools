@@ -15,6 +15,7 @@ import {
 } from "./pricing-comparison-export";
 import { downloadPricingComparisonPdf } from "./pricing-comparison-pdf";
 import { getComparisonReadiness } from "./pricing-comparison-readiness";
+import { interestMethodLabel, interestMethods, loanDurationLabel } from "./pricing-comparison-copy";
 
 /** Rich-HTML clipboard write (so it pastes into email as a table) with plain-text fallbacks. */
 async function copyRichOrPlain(html: string, plain: string): Promise<boolean> {
@@ -198,7 +199,7 @@ export function PricingComparisonPanel() {
           Enter the competitor&apos;s pricing and terms alongside T1F&apos;s to estimate the
           borrower&apos;s savings. Set a purchase price to compare leverage — e.g. a competitor
           offering 90%, 95%, or 100% of the purchase price. Illustrative and non-binding — interest
-          is a simple estimate, not an amortization schedule. Check both loan structures and the draw assumption before sharing. Export hides internal-only figures.
+          is a simple estimate, not an amortization schedule. Check each offer’s interest method and the draw assumption before sharing. Export hides internal-only figures.
         </p>
         {!readiness.readyToShare && (
           <div className="rounded-lg border border-zinc-300 bg-zinc-50 p-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
@@ -264,10 +265,12 @@ export function PricingComparisonPanel() {
             {error("pc-holdback")}
           </label>
           <label className={labelClass}>
-            <span className={labelSpanClass}>Avg % holdback disbursed in term</span>
+            <span id="pc-avg-holdback-label" className={labelSpanClass}>Assumed average rehab drawn (%)</span>
             <input
               data-testid="pc-avg-holdback"
               {...validation("pc-avg-holdback")}
+              aria-labelledby="pc-avg-holdback-label"
+              aria-describedby={["pc-avg-holdback-help", validation("pc-avg-holdback")["aria-describedby"]].filter(Boolean).join(" ")}
               value={avgHoldbackDisbursedPct}
               onChange={(e) => setAvgHoldbackDisbursedPct(e.target.value)}
               inputMode="decimal"
@@ -275,9 +278,12 @@ export function PricingComparisonPanel() {
               className={inputClass}
             />
             {error("pc-avg-holdback")}
+            <span id="pc-avg-holdback-help" className="text-xs text-zinc-500 dark:text-zinc-400">
+              Estimate the average share of the rehab holdback drawn over the modeled period. The 50% starting assumption is editable, not a lending rule.
+            </span>
           </label>
           <label className={labelClass}>
-            <span className={labelSpanClass}>Loan duration (months)</span>
+            <span className={labelSpanClass}>{loanDurationLabel}</span>
             <input
               data-testid="pc-duration"
               {...validation("pc-duration")}
@@ -299,20 +305,19 @@ export function PricingComparisonPanel() {
             T1F Loan Economics
           </legend>
           <label className={labelClass}>
-            <span className={labelSpanClass}>Loan structure</span>
+            <span id="pc-t1f-method-label" className={labelSpanClass}>{interestMethodLabel}</span>
             <select
               data-testid="pc-t1f-structure"
+              aria-labelledby="pc-t1f-method-label"
+              aria-describedby="pc-t1f-method-help"
               value={t1f.structure}
               onChange={setStructure(setT1f)}
               className={inputClass}
             >
-              <option value="non_dutch">Non-Dutch (Draw)</option>
-              <option value="dutch">Dutch (Term)</option>
+              <option value="non_dutch">{interestMethods.non_dutch.label}</option>
+              <option value="dutch">{interestMethods.dutch.label}</option>
             </select>
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">
-              &quot;Term&quot; loan (dutch) charges on the full balance; &quot;Draw&quot;
-              (non-dutch) charges only on funds drawn.
-            </span>
+            <span id="pc-t1f-method-help" className="text-xs text-zinc-500 dark:text-zinc-400">{interestMethods[t1f.structure].help}</span>
           </label>
           <label className={labelClass}>
             <span className={labelSpanClass}>Leverage (% of purchase price)</span>
@@ -417,16 +422,19 @@ export function PricingComparisonPanel() {
             Competitor Loan Economics
           </legend>
           <label className={labelClass}>
-            <span className={labelSpanClass}>Loan structure</span>
+            <span id="pc-comp-method-label" className={labelSpanClass}>{interestMethodLabel}</span>
             <select
               data-testid="pc-comp-structure"
+              aria-labelledby="pc-comp-method-label"
+              aria-describedby="pc-comp-method-help"
               value={competitor.structure}
               onChange={setStructure(setCompetitor)}
               className={inputClass}
             >
-              <option value="non_dutch">Non-Dutch (Draw)</option>
-              <option value="dutch">Dutch (Term)</option>
+              <option value="non_dutch">{interestMethods.non_dutch.label}</option>
+              <option value="dutch">{interestMethods.dutch.label}</option>
             </select>
+            <span id="pc-comp-method-help" className="text-xs text-zinc-500 dark:text-zinc-400">{interestMethods[competitor.structure].help}</span>
           </label>
           <label className={labelClass}>
             <span className={labelSpanClass}>Leverage (% of purchase price)</span>

@@ -7,7 +7,7 @@ import { downloadPricingComparisonPdf } from "./pricing-comparison-pdf";
 
 vi.mock("./pricing-comparison-pdf", () => ({ downloadPricingComparisonPdf: vi.fn() }));
 const pdf = vi.mocked(downloadPricingComparisonPdf);
-const copy = vi.fn(async (_text: string) => undefined);
+const copy = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
 const input = (id: string, value: string) => fireEvent.change(screen.getByTestId("pc-" + id), { target: { value } });
 const copyButton = () => screen.getByTestId("pc-copy-email");
 const pdfButton = () => screen.getByTestId("pc-download-pdf");
@@ -34,6 +34,56 @@ afterEach(() => {
 });
 
 describe("pricing comparison readiness", () => {
+  it("distinguishes duration from interest method without changing either offer’s modeled costs", () => {
+    render(<PricingComparisonPanel />);
+    const t1f = within(screen.getByRole("group", { name: "T1F Loan Economics" }));
+    const other = within(screen.getByRole("group", { name: "Competitor Loan Economics" }));
+    const draw = t1f.getByRole("combobox", { name: "Interest method" });
+    const dutch = other.getByRole("combobox", { name: "Interest method" });
+    const share = screen.getByRole("textbox", { name: "Assumed average rehab drawn (%)" });
+    expect(screen.getByRole("textbox", { name: "Loan duration (months)" })).toHaveValue("");
+    expect(share).toHaveValue("50");
+    expect(share).toHaveAccessibleDescription(/average share.*holdback.*modeled period.*50%.*editable.*not a lending rule/i);
+    const drawHelp = /acquisition advance.*rehab.*actually drawn/i;
+    const dutchHelp = /estimate.*full commitment plus estimated rehab draws.*check.*offer/i;
+    expect(draw).toHaveDisplayValue("Draw (non-Dutch)");
+    expect(draw).toHaveAccessibleDescription(drawHelp);
+    expect(dutch).toHaveDisplayValue("Dutch (modeled estimate)");
+    expect(dutch).toHaveAccessibleDescription(dutchHelp);
+    expect(copyButton()).toBeDisabled();
+    expect(pdfButton()).toBeDisabled();
+
+    for (const [id, value] of Object.entries({
+      "initial-loan": "200000", holdback: "50000", duration: "12",
+      "t1f-rate": "12", "t1f-points": "0", "t1f-admin": "0",
+      "comp-rate": "12", "comp-points": "0", "comp-admin": "0",
+    })) input(id, value);
+    // Acquisition + drawn rehab vs full commitment + drawn rehab. No other fees.
+    function expectCosts(t1fCost: string, otherCost: string) {
+      for (const [side, value] of [[t1f, t1fCost], [other, otherCost]] as const) {
+        for (const label of ["Interest", "Total interest, points & fees"]) {
+          expect(side.getByText(label, { selector: "dt" }).nextElementSibling?.textContent).toBe(value);
+        }
+      }
+      expect(copyButton()).toBeEnabled();
+      expect(pdfButton()).toBeEnabled();
+    }
+    expectCosts("$27,000", "$33,000");
+    input("avg-holdback", "100");
+    expectCosts("$30,000", "$36,000");
+    input("t1f-structure", "dutch");
+    input("comp-structure", "non_dutch");
+    expect(draw).toHaveAccessibleDescription(dutchHelp);
+    expect(dutch).toHaveAccessibleDescription(drawHelp);
+    expectCosts("$36,000", "$30,000");
+
+    input("avg-holdback", "");
+    expect(gap()).not.toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    expect(pdfButton()).toBeDisabled();
+    expect(share).toHaveAccessibleDescription(/50%.*editable/i);
+  });
+
   it("shows known amounts while withholding differences and exports until the other fee is entered", async () => {
     render(<PricingComparisonPanel />);
     completeUnless();
