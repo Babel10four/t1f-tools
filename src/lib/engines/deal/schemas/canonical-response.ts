@@ -63,6 +63,9 @@ export type DealAnalyzeLoanOutV1 = {
    * Purchase basis: purchase price + rehab. Refinance: payoff + rehab.
    */
   ltcPercent?: number;
+  /** Delayed purchase: documented basis (excludes future work); initial advance / that basis. */
+  delayedPurchaseCostBasis?: number;
+  initialLtcPercent?: number;
   /** Portion of `amount` attributed to acquisition / initial advance (v1 structuring split). */
   acquisitionLoanAmount?: number;
   /** Portion of `amount` attributed to rehab (v1 structuring split). */

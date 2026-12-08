@@ -16,6 +16,7 @@ import {
   purchasePolicyBreakdown,
 } from "./policy/purchaseMax";
 import { recommendedLoanAmount } from "./policy/recommendedAmount";
+import { analyzeDelayedPurchase } from "./policy/delayedPurchase";
 import { refinancePolicyMax, seasonedRehabPolicyIssue } from "./policy/refinanceMax";
 import { buildDealAnalyzeRisks } from "./policy/risks";
 import { supportedProduct } from "./policy/support";
@@ -215,6 +216,9 @@ export async function runDealAnalyze(
   const normalizationNotes = options.normalizationNotes ?? [];
   const policy =
     options.policySnapshot ?? getFallbackPolicySnapshot();
+  if (req.programContext?.scenario === "delayed_purchase_rehab") {
+    return analyzeDelayedPurchase(req, policy, normalizationNotesToFlags(normalizationNotes));
+  }
   const calc = policy.calculator;
   const purchaseCaps = {
     maxLtcPct: calc.maxLtcPct,
