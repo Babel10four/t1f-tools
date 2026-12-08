@@ -25,6 +25,7 @@ import { useDealFormSession } from "../shared/use-deal-form-session";
 import { todayLocalYmd } from "../shared/closing-date";
 import { OfferComparisonViews } from "./offer-comparison-views";
 import { RefinancePurpose } from "./refinance-purpose";
+import { DelayedPurchaseEditor } from "./delayed-purchase-editor";
 import { RefinanceDealFields, normalizedRefinanceFields, validateRefinanceFields } from "./refinance-deal-fields";
 import { TermSheetPreview } from "./term-sheet-preview";
 import type { TermSheetLocalMetadata } from "./term-sheet-types";
@@ -157,7 +158,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
   };
 
   const onRefinancePurposeChange = (nextReview: boolean) => {
-    // A response that arrives after the rep chose Pricing review is no longer usable,
+    // A response that arrives after the rep switched refinance programs is no longer usable,
     // even if they return to standard refinance with exactly the same inputs.
     quoteGeneration.current++;
     setSuccessPayload(null);
@@ -274,7 +275,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         <legend className="sr-only">Details on the term sheet</legend>
         {documentFields.map(({ key, label, testId }) => (
           <label key={key} className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">{label}</span>
+            <span className="font-medium">{review && key === "propertyLabel" ? "Subject property address" : label}</span>
             <input
               className="rounded-lg border border-zinc-300 px-3 py-2"
               type={key === "preparedDate" ? "date" : "text"}
@@ -609,6 +610,9 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
           ) : null}
         </div>}
       </form>
+
+      {review && <DelayedPurchaseEditor key={dealNumber} documentDetails={documentDetails}
+        metadata={{ ...metadata, propertyLabel: metadata.propertyLabel.trim() || fields.collateralPropertyAddress.trim() }} />}
 
       {!review && phase === "submitting" ? (
         <p

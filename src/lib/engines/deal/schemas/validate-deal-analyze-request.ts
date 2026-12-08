@@ -254,7 +254,17 @@ export function validateDealAnalyzeRequestV1(
     }
   }
 
-  if (deal.purpose === "refinance") {
+  const delayed = isPlainObject(input.programContext) &&
+    input.programContext.scenario === "delayed_purchase_rehab";
+  if (isPlainObject(input.assumptions) && "delayedPurchase" in input.assumptions && !delayed) {
+    return fail("INVALID_JSON", "Delayed-purchase facts require the delayed-purchase scenario.", []);
+  }
+  if (delayed && (deal.purpose !== "refinance" || productType !== "bridge_refinance" ||
+    !isFiniteNonNegNumber(deal.payoffAmount) ||
+    (deal.requestedLoanAmount !== undefined && !isFinitePositiveNumber(deal.requestedLoanAmount)))) {
+    return fail("INVALID_JSON", "Use bridge refinance with an existing payoff (zero for no debt) and a positive requested total, if supplied.", []);
+  }
+  if (!delayed && deal.purpose === "refinance") {
     const hasPayoff = isFinitePositiveNumber(deal.payoffAmount);
     const hasRequested = isFinitePositiveNumber(deal.requestedLoanAmount);
     if (!hasPayoff && !hasRequested) {
@@ -498,7 +508,7 @@ export function validateDealAnalyzeRequestV1(
         : {}),
       ...(deal.purpose === "refinance"
         ? {
-            ...(isFinitePositiveNumber(deal.payoffAmount)
+            ...(isFinitePositiveNumber(deal.payoffAmount) || (delayed && deal.payoffAmount === 0)
               ? { payoffAmount: deal.payoffAmount }
               : {}),
             ...(isFinitePositiveNumber(deal.requestedLoanAmount)

@@ -6,6 +6,8 @@ import { todayLocalYmd } from "./closing-date";
 
 /** Tab session only — cleared when the tab closes or the user clears the session. */
 export const DEAL_FORM_SESSION_STORAGE_KEY = "t1f_deal_form_session_v1";
+/** Delayed-purchase input draft only; separate from ordinary deal fields and never a saved quote. */
+export const DELAYED_PURCHASE_DRAFT_KEY = "t1f_delayed_purchase_draft_v1";
 
 export const DEAL_FORM_SESSION_CHANGED_EVENT = "t1f:deal-form-session-changed";
 
@@ -158,6 +160,7 @@ export function clearDealFormSession(): void {
   }
   try {
     window.sessionStorage.removeItem(DEAL_FORM_SESSION_STORAGE_KEY);
+    window.sessionStorage.removeItem(DELAYED_PURCHASE_DRAFT_KEY);
     window.dispatchEvent(new Event(DEAL_FORM_SESSION_CHANGED_EVENT));
   } catch {
     // ignore
