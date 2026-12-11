@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDealAnalyze } from "@/lib/engines/deal/analyze";
 import type { DealAnalyzeRequestV1 } from "@/lib/engines/deal/schemas/canonical-request";
@@ -66,6 +67,78 @@ function validInputs() {
 const generate = () => fireEvent.click(screen.getByTestId("delayed-generate"));
 
 describe("recent purchase reimbursement", () => {
+  it("reads back the entered amounts without sizing a loan and shows who funds the remaining work", async () => {
+    const user = userEvent.setup();
+    render(<TermSheetGeneratorClient />);
+    openDelayed();
+    const check = screen.getByRole("region", { name: "Check your entries" });
+    const entry = (name: string) => within(check).getByRole("link", { name }).closest("dt")!.nextElementSibling!;
+    expect(entry("Original purchase price")).toHaveTextContent("Not entered");
+    expect(entry("Requested total loan")).toHaveTextContent("Size when generated");
+    expect(entry("Rehab already paid")).toHaveTextContent("Not entered");
+    expect(entry("Remaining rehab")).toHaveTextContent("Funding source not selected");
+    expect(within(check).getByRole("link", { name: "Rehab already paid" })).toHaveAttribute("href", "#delayed-paidImprovements");
+    change(/documented improvements already paid/i, "0");
+    expect(entry("Rehab already paid")).toHaveTextContent("$0");
+    change("Remaining rehab", "financed");
+    const remaining = screen.getByLabelText(/cost of remaining rehab/i);
+    expect(remaining).toBeRequired();
+    expect(remaining.parentElement).toHaveTextContent("Required");
+    await user.click(remaining);
+    await user.paste("$800,000.05");
+    await user.tab();
+    expect(remaining).toHaveValue("800,000.05");
+    expect(entry("Remaining rehab")).toHaveTextContent("$800,000.05T1F financing requested");
+    await user.click(remaining);
+    await user.clear(remaining);
+    await user.type(remaining, "80000.05");
+    expect(remaining).toHaveValue("80000.05"); // no commas inserted under the caret
+    await user.tab();
+    expect(remaining).toHaveValue("80,000.05");
+    change("Remaining rehab", "self-funded");
+    expect(entry("Remaining rehab")).toHaveTextContent("$80,000.05Borrower-funded; not loan funds");
+    change("Remaining rehab", "complete");
+    expect(entry("Remaining rehab")).toHaveTextContent("No remaining work");
+    expect(check).not.toHaveTextContent("$80,000.05");
+    expect(within(check).getByRole("link", { name: "Remaining rehab" })).toHaveAttribute("href", "#delayed-rehabPlan");
+    expect(submissions).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
+  });
+
+  it("never repairs invalid money on blur and submits the same cents as an unformatted entry", async () => {
+    const user = userEvent.setup();
+    render(<TermSheetGeneratorClient />);
+    openDelayed();
+    validInputs();
+    const paid = screen.getByLabelText(/documented improvements already paid/i);
+    const check = screen.getByRole("region", { name: "Check your entries" });
+    for (const invalid of ["20,00", "20000.005"]) {
+      change(/documented improvements already paid/i, invalid);
+      await user.click(paid);
+      await user.tab();
+      expect(paid).toHaveValue(invalid);
+      expect(check).toHaveTextContent("Check amount");
+      generate();
+      expect(paid).toHaveFocus();
+      expect(paid).toHaveAttribute("aria-invalid", "true");
+      expect(submissions).toEqual([]);
+    }
+    change(/documented improvements already paid/i, "$20,000.40");
+    await user.tab();
+    generate();
+    const preview = await screen.findByTestId("delayed-purchase-preview");
+    expect(submissions[0].assumptions?.delayedPurchase).toMatchObject({ paidImprovements: 20000.4 });
+    // Navigation/formatting is not a deal edit; the fresh quote stays available.
+    await user.click(paid);
+    await user.tab();
+    expect(preview).toBeVisible();
+    expect(within(preview).queryByRole("region", { name: "Check your entries" })).toBeNull();
+    change(/documented improvements already paid/i, "20000.40");
+    generate();
+    await screen.findByTestId("delayed-purchase-preview");
+    expect(submissions[1]).toEqual(submissions[0]);
+  });
+
   it("suspends an existing quote, blocks implicit form submission, and requires a fresh quote on return", async () => {
     // Older refinance drafts already contain the canonical total (including funded rehab).
     sessionStorage.setItem(DEAL_FORM_SESSION_STORAGE_KEY, JSON.stringify({
@@ -198,7 +271,7 @@ describe("recent purchase reimbursement", () => {
     await screen.findByTestId("delayed-purchase-preview");
     first.unmount();
     render(<TermSheetGeneratorClient />);
-    expect(screen.getByLabelText(/improvements already paid/i)).toHaveValue("20000");
+    expect(screen.getByLabelText(/improvements already paid/i)).toHaveValue("20,000");
     expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /start new deal/i }));
     openDelayed();
@@ -272,6 +345,6 @@ describe("recent purchase reimbursement", () => {
     await act(async () => { release(); });
     expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
     expect(screen.queryByTestId("ts-preview")).toBeNull();
-    expect(screen.getByLabelText(/after-repair value/i)).toHaveValue("360000");
+    expect(screen.getByLabelText(/after-repair value/i)).toHaveValue("360,000");
   });
 });

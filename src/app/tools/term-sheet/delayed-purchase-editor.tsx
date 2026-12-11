@@ -4,6 +4,7 @@ import type { DealAnalyzeRequestV1 } from "@/lib/engines/deal/schemas/canonical-
 import type { DealAnalyzeResponseV1 } from "@/lib/engines/deal/schemas/canonical-response";
 import { DELAYED_PURCHASE_DRAFT_KEY } from "../shared/deal-form-session";
 import { delayedPurchaseRequest, emptyDelayedPurchase, type DelayedFields, type DelayedKey } from "./delayed-purchase-entry";
+import { DelayedPurchaseAmountCheck, groupedDelayedDollars } from "./delayed-purchase-amount-check";
 import { DelayedPurchasePreview } from "./delayed-purchase-preview";
 import { normalizeDollars } from "./refinance-entry";
 import type { TermSheetLocalMetadata } from "./term-sheet-types";
@@ -11,6 +12,15 @@ import type { TermSheetLocalMetadata } from "./term-sheet-types";
 const inputClass = "w-full rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-base text-[var(--text-primary)] focus:outline-[var(--brand)]";
 const sectionClass = "grid gap-4 sm:grid-cols-2";
 const legendClass = "mb-3 text-base font-semibold";
+const moneyFields = new Set<DelayedKey>(["purchasePrice", "paidImprovements", "eligibleAcquisitionCosts", "assignmentFees",
+  "sellerConcessions", "remainingRehabCost", "payoff", "requested", "arv", "originationFlatFee"]);
+
+function FieldLabel({ id, label, required }: { id: string; label: string; required: boolean }) {
+  return <div className="flex flex-wrap items-baseline gap-x-2">
+    <label htmlFor={id} className="text-sm font-medium">{label}</label>
+    {required && <span aria-hidden="true" className="text-xs text-[var(--text-muted)]">Required</span>}
+  </div>;
+}
 
 function readDraft(): DelayedFields {
   const defaults = emptyDelayedPurchase();
@@ -35,6 +45,7 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
   metadata: TermSheetLocalMetadata; documentDetails: ReactNode;
 }) {
   const [fields, setFields] = useState(readDraft);
+  const [editingMoney, setEditingMoney] = useState<DelayedKey | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [pending, setPending] = useState(false);
@@ -105,12 +116,16 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
   }
   function input(key: DelayedKey, label: string, hint?: string, type: "text" | "date" = "text", required = false) {
     const id = "delayed-" + key;
+    const money = moneyFields.has(key);
+    const value = money && editingMoney !== key ? (groupedDelayedDollars(fields[key]) ?? fields[key]) : fields[key];
     return <div className="space-y-1">
-      <label htmlFor={id} className="text-sm font-medium">{label}</label>
-      <input id={id} name={key} type={type} className={inputClass} value={fields[key]} aria-required={required || undefined}
+      <FieldLabel id={id} label={label} required={required} />
+      <input id={id} name={key} type={type} className={inputClass} value={value} aria-required={required || undefined}
         aria-invalid={feedback?.field === key || undefined}
         aria-describedby={[hint && id + "-hint", feedback?.field === key && "delayed-feedback"].filter(Boolean).join(" ") || undefined}
         inputMode={type === "date" ? undefined : key === "tier" || key === "fico" ? "numeric" : "decimal"}
+        onFocus={money ? () => setEditingMoney(key) : undefined}
+        onBlur={money ? () => setEditingMoney(null) : undefined}
         onChange={event => edit(key, event.target.value)} />
       {hint && <p className="text-xs text-[var(--text-muted)]" id={id + "-hint"}>{hint}</p>}
     </div>;
@@ -118,7 +133,7 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
   function choice(key: "rehabPlan" | "existingLender", label: string, options: [string, string][]) {
     const id = "delayed-" + key;
     return <div className="space-y-1">
-      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+      <FieldLabel id={id} label={label} required />
       <select id={id} name={key} value={fields[key]} onChange={e => edit(key, e.target.value)} className={inputClass}
         aria-required="true" aria-invalid={feedback?.field === key || undefined} aria-describedby={feedback?.field === key ? "delayed-feedback" : undefined}>
         <option value="">Select an option</option>
@@ -169,6 +184,7 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
         </details>
       </fieldset>
       {documentDetails}
+      <DelayedPurchaseAmountCheck fields={fields} />
       {feedback && <div ref={messageBox} tabIndex={-1} role="alert" id="delayed-feedback" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
         {feedback.kind === "review" && <p className="font-semibold">No term sheet generated</p>}{feedback.text}
       </div>}

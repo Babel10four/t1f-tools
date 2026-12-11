@@ -14,7 +14,7 @@ export type DelayedFields = ReturnType<typeof emptyDelayedPurchase>;
 export type DelayedKey = keyof DelayedFields;
 type EntryResult = { request: DealAnalyzeRequestV1 } | { field: DelayedKey; message: string };
 
-function dollars(raw: string): number | undefined {
+export function parseDelayedDollars(raw: string): number | undefined {
   const normalized = normalizeDollars(raw).trim();
   const value = Number(normalized);
   return /^\d+(?:\.\d{1,2})?$/.test(normalized) && Number.isSafeInteger(Math.round(value * 100)) ? value : undefined;
@@ -23,13 +23,13 @@ function dollars(raw: string): number | undefined {
 export function delayedPurchaseRequest(f: DelayedFields): EntryResult {
   if (!parseLocalYmd(f.purchaseDate)) return { field: "purchaseDate", message: "Enter the original purchase date." };
   if (!parseLocalYmd(f.applicationDate)) return { field: "applicationDate", message: "Enter the application submission date, not the closing date." };
-  const price = dollars(f.purchasePrice);
+  const price = parseDelayedDollars(f.purchasePrice);
   if (!price) return { field: "purchasePrice", message: "Enter a positive documented purchase price in dollars and cents." };
   if (!["financed", "self-funded", "complete"].includes(f.rehabPlan)) return { field: "rehabPlan", message: "Choose the status of the remaining work." };
   const ongoing = f.rehabPlan !== "complete";
-  const remaining = ongoing ? dollars(f.remainingRehabCost) : 0;
+  const remaining = ongoing ? parseDelayedDollars(f.remainingRehabCost) : 0;
   if (remaining === undefined || (ongoing && !remaining)) return { field: "remainingRehabCost", message: "Enter the positive cost of the remaining scope of work." };
-  const arv = dollars(f.arv);
+  const arv = parseDelayedDollars(f.arv);
   if (!arv) return { field: "arv", message: "Enter a positive after-repair value." };
   const tier = f.tier.trim().replace(/^tier\s+(\d+)$/i, "$1");
   if (!tier) return { field: "tier", message: "Enter the borrower’s experience tier." };
@@ -38,7 +38,7 @@ export function delayedPurchaseRequest(f: DelayedFields): EntryResult {
   }
   const optionalMoney = {} as Record<"paidImprovements" | "eligibleAcquisitionCosts" | "assignmentFees" | "sellerConcessions" | "payoff", number>;
   for (const key of ["paidImprovements", "eligibleAcquisitionCosts", "assignmentFees", "sellerConcessions", "payoff", "requested", "originationFlatFee"] as const) {
-    const n = f[key].trim() ? dollars(f[key]) : 0;
+    const n = f[key].trim() ? parseDelayedDollars(f[key]) : 0;
     if (n === undefined) return { field: key, message: "Enter a non-negative dollar amount with no more than two decimal places." };
     if (key === "requested" && f[key].trim() && !n) return { field: key, message: "Enter a positive requested total, or leave it blank for the policy maximum." };
     if (key !== "requested" && key !== "originationFlatFee") optionalMoney[key] = n;
@@ -52,7 +52,7 @@ export function delayedPurchaseRequest(f: DelayedFields): EntryResult {
     }
     pricing[key] = Number(raw);
   }
-  if (f.originationFlatFee.trim()) pricing.originationFlatFee = dollars(f.originationFlatFee)!;
+  if (f.originationFlatFee.trim()) pricing.originationFlatFee = parseDelayedDollars(f.originationFlatFee)!;
   const { payoff, ...costs } = optionalMoney;
   if (payoff > 0 && !["other", "t1f"].includes(f.existingLender)) {
     return { field: "existingLender", message: "Select who holds the existing loan." };
@@ -61,7 +61,7 @@ export function delayedPurchaseRequest(f: DelayedFields): EntryResult {
     schemaVersion: "deal_analyze.v1",
     deal: {
       purpose: "refinance", productType: "bridge_refinance", payoffAmount: payoff,
-      ...(f.requested.trim() ? { requestedLoanAmount: dollars(f.requested)! } : {}),
+      ...(f.requested.trim() ? { requestedLoanAmount: parseDelayedDollars(f.requested)! } : {}),
       rehabBudget: f.rehabPlan === "financed" ? remaining : 0, termMonths: null,
     },
     property: { arv },
