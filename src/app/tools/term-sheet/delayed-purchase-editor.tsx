@@ -6,6 +6,8 @@ import { DELAYED_PURCHASE_DRAFT_KEY } from "../shared/deal-form-session";
 import { delayedPurchaseRequest, emptyDelayedPurchase, type DelayedFields, type DelayedKey } from "./delayed-purchase-entry";
 import { DelayedPurchaseAmountCheck, groupedDelayedDollars } from "./delayed-purchase-amount-check";
 import { DelayedPurchasePreview } from "./delayed-purchase-preview";
+import { QuoteProblemPanel, type QuoteProblem } from "./quote-problem-panel";
+import { serviceProblem, technicalProblem } from "./quote-problem";
 import { normalizeDollars } from "./refinance-entry";
 import type { TermSheetLocalMetadata } from "./term-sheet-types";
 
@@ -38,30 +40,49 @@ function readDraft(): DelayedFields {
   return defaults;
 }
 
-type Feedback = { kind: "error" | "review"; text: string; field?: DelayedKey };
+const validationTargets: Record<string, DelayedKey> = {
+  "property.arv": "arv", "deal.payoffAmount": "payoff", "deal.requestedLoanAmount": "requested",
+  "deal.rehabBudget": "remainingRehabCost", "borrower.fico": "fico", "borrower.experienceTier": "tier",
+  "assumptions.noteRatePercent": "noteRatePercent", "assumptions.originationPointsPercent": "originationPointsPercent",
+  "assumptions.originationFlatFee": "originationFlatFee",
+};
+function focusDelayedField(key: string) {
+  const field = document.getElementById("delayed-" + key);
+  const details = field?.closest("details");
+  if (details) details.open = true;
+  field?.focus();
+}
+function fieldProblem(keys: unknown[], message: string): QuoteProblem {
+  // Only offer actions for actual labeled controls in the current delayed form.
+  const fields = [...new Set(keys)].flatMap(key => {
+    if (typeof key !== "string") return [];
+    const field = document.getElementById("delayed-" + key);
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return [];
+    const label = field.labels?.[0]?.textContent?.trim();
+    if (!label) return [];
+    const hint = keys.length === 1 ? message : document.getElementById(field.id + "-hint")?.textContent || "Check the documented value.";
+    return [{ key, label, hint }];
+  });
+  if (!fields.length) return technicalProblem;
+  return { kind: "fields", message: keys.length === 1 ? "Correct the entry, then generate the term sheet again." : message, fields };
+}
 type Result = { request: DealAnalyzeRequestV1; response: DealAnalyzeResponseV1 };
 
 export function DelayedPurchaseEditor({ metadata, documentDetails }: {
   metadata: TermSheetLocalMetadata; documentDetails: ReactNode;
 }) {
   const [fields, setFields] = useState(readDraft);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [feedback, setFeedback] = useState<QuoteProblem | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [pending, setPending] = useState(false);
   const [stale, setStale] = useState(false);
   const pendingRequest = useRef<AbortController | null>(null);
   const resultSection = useRef<HTMLElement>(null);
-  const messageBox = useRef<HTMLDivElement>(null);
   useEffect(() => () => pendingRequest.current?.abort(), []);
   useEffect(() => { if (result) resultSection.current?.focus(); }, [result]);
   useEffect(() => {
-    if (!feedback) return;
-    if (feedback.field) {
-      const field = document.getElementById("delayed-" + feedback.field);
-      const details = field?.closest("details");
-      if (details) details.open = true;
-      field?.focus();
-    } else messageBox.current?.focus();
+    const key = feedback?.fields?.[0]?.key;
+    if (key) focusDelayedField(key);
   }, [feedback]);
 
   function edit(key: DelayedKey, value: string) {
@@ -80,7 +101,7 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
     setResult(null);
     setFeedback(null);
     const built = delayedPurchaseRequest(fields);
-    if ("field" in built) { setFeedback({ kind: "error", text: built.message, field: built.field }); return; }
+    if ("field" in built) { setFeedback(fieldProblem([built.field], built.message)); return; }
     const controller = new AbortController();
     pendingRequest.current = controller;
     setPending(true);
@@ -89,39 +110,64 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
         method: "POST", headers: { "Content-Type": "application/json", "X-T1F-Tool-Key": "term_sheet" },
         body: JSON.stringify(built.request), signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
+      if (!res.ok && res.status !== 400 && res.status !== 422) {
+        setFeedback(serviceProblem(res.status)); return;
+      }
       const body = await res.json();
       if (controller.signal.aborted) return;
       if (!res.ok) {
-        const message = body?.issues?.[0]?.message ?? body?.error;
-        setFeedback({ kind: "error", text: typeof message === "string" ? message : "Could not generate the sheet. Check your inputs and try again." });
+        const issues: unknown[] = Array.isArray(body?.issues) ? body.issues : [];
+        const keys = issues.flatMap(issue => {
+          if (!issue || typeof issue !== "object" || !("path" in issue) || typeof issue.path !== "string" || !Object.hasOwn(validationTargets, issue.path)) return [];
+          return [validationTargets[issue.path]];
+        });
+        if (!keys.length && body?.code === "MISSING_COLLATERAL_VALUE") keys.push("arv");
+        setFeedback(fieldProblem(keys, "Check the highlighted entry against the deal documents and generate again."));
         return;
       }
       const response = body as DealAnalyzeResponseV1;
+      if (!Array.isArray(response?.analysis?.flags) || response.analysis.flags.some(flag => typeof flag?.code !== "string")) {
+        setFeedback(technicalProblem); return;
+      }
+      const reason = response.analysis.flags.find(flag => flag?.code === "DELAYED_PURCHASE_REVIEW");
+      if (reason) {
+        const disposition = reason.context?.disposition;
+        const message = typeof reason.message === "string" && reason.message.trim()
+          ? reason.message : "The builder cannot generate an indicative term sheet for these facts.";
+        if (disposition === "fields" && Array.isArray(reason.context?.fields)) {
+          setFeedback(fieldProblem(reason.context.fields, message));
+        } else if (disposition === "pricing" || disposition === undefined) {
+          // Older review responses do not include field guidance.
+          setFeedback({ kind: "pricing", message });
+        } else setFeedback(technicalProblem);
+        return;
+      }
       const { amount, acquisitionLoanAmount: initial, rehabLoanAmount: holdback, delayedPurchaseCostBasis: basis } = response.loan ?? {};
-      if (response.pricing?.status !== "indicative" || !(typeof basis === "number" && basis > 0)
+      if (response.loan?.purpose !== "refinance" || response.pricing?.status !== "indicative" || !(typeof basis === "number" && basis > 0)
         || !(typeof amount === "number" && amount > 0 && typeof initial === "number" && initial > 0
           && typeof holdback === "number" && holdback >= 0 && Math.round(initial * 100) + Math.round(holdback * 100) === Math.round(amount * 100))) {
-        const reason = response.analysis?.flags?.find(flag => flag.code === "DELAYED_PURCHASE_REVIEW");
-        setFeedback({ kind: "review", text: reason?.message ?? "An indicative delayed-purchase amount is not available for these inputs. Check the figures or confirm the exception with Pricing." });
+        setFeedback(technicalProblem);
         return;
       }
       setResult({ request: built.request, response });
       setStale(false);
     } catch {
-      if (!controller.signal.aborted) setFeedback({ kind: "error", text: "Unable to generate the sheet. Check your connection and try again." });
+      if (!controller.signal.aborted) setFeedback(technicalProblem);
     } finally {
       if (!controller.signal.aborted) { setPending(false); pendingRequest.current = null; }
     }
   }
   function input(key: DelayedKey, label: string, hint?: string, type: "text" | "date" = "text", required = false) {
     const id = "delayed-" + key;
+    const invalid = feedback?.fields?.some(field => field.key === key);
     const grouped = moneyFields.has(key) ? groupedDelayedDollars(fields[key]) : undefined;
     return <div className="space-y-1">
       <FieldLabel id={id} label={label} required={required} />
       <div className="relative">
         <input id={id} name={key} type={type} className={inputClass + " peer"} value={fields[key]} aria-required={required || undefined}
-          aria-invalid={feedback?.field === key || undefined}
-          aria-describedby={[hint && id + "-hint", feedback?.field === key && "delayed-feedback"].filter(Boolean).join(" ") || undefined}
+          aria-invalid={invalid || undefined}
+          aria-describedby={[hint && id + "-hint", invalid && "quote-fix-" + key].filter(Boolean).join(" ") || undefined}
           inputMode={type === "date" ? undefined : key === "tier" || key === "fico" ? "numeric" : "decimal"}
           onChange={event => edit(key, event.target.value)} />
         {/* Keep the real input and selection stable for typing, paste, autofill, and assistive technology. */}
@@ -133,10 +179,11 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
   }
   function choice(key: "rehabPlan" | "existingLender", label: string, options: [string, string][]) {
     const id = "delayed-" + key;
+    const invalid = feedback?.fields?.some(field => field.key === key);
     return <div className="space-y-1">
       <FieldLabel id={id} label={label} required />
       <select id={id} name={key} value={fields[key]} onChange={e => edit(key, e.target.value)} className={inputClass}
-        aria-required="true" aria-invalid={feedback?.field === key || undefined} aria-describedby={feedback?.field === key ? "delayed-feedback" : undefined}>
+        aria-required="true" aria-invalid={invalid || undefined} aria-describedby={invalid ? "quote-fix-" + key : undefined}>
         <option value="">Select an option</option>
         {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
       </select>
@@ -186,9 +233,8 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
       </fieldset>
       {documentDetails}
       <DelayedPurchaseAmountCheck fields={fields} />
-      {feedback && <div ref={messageBox} tabIndex={-1} role="alert" id="delayed-feedback" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-        {feedback.kind === "review" && <p className="font-semibold">No term sheet generated</p>}{feedback.text}
-      </div>}
+      {feedback && <QuoteProblemPanel problem={feedback} onFocusField={focusDelayedField} id="delayed-feedback"
+        focusOnMount={feedback.kind !== "fields"} />}
       {stale && !feedback && !pending && <p role="status" className="text-sm">Inputs changed. Generate a new sheet to copy or download.</p>}
       <Button type="submit" disabled={pending} data-testid="delayed-generate">{pending ? "Generating estimate…" : "Generate delayed-purchase term sheet"}</Button>
       {pending && <span className="sr-only" role="status">Generating delayed-purchase term sheet.</span>}

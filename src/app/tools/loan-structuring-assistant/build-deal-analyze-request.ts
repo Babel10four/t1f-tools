@@ -113,7 +113,10 @@ function parseTermMonths(s: string): number | null {
 
 export type BuildRequestResult =
   | { ok: true; request: DealAnalyzeRequestV1 }
-  | { ok: false; clientHint: string };
+  | { ok: false; reason: "rehabBudget" | "purchasePrice" | "refiAmounts"; clientHint: string }
+  | { ok: false; reason: "seasonedInputs"; invalidFields: SeasonedInput[]; clientHint: string };
+
+type SeasonedInput = "rehabBudget" | "refinanceScenario" | "arv" | "experienceTier";
 
 /**
  * Serialize the form into the frozen canonical request shape (TICKET-003).
@@ -128,6 +131,7 @@ export function buildDealAnalyzeRequest(
   if (fields.rehabBudget.trim() !== "" && rehab === undefined) {
     return {
       ok: false,
+      reason: "rehabBudget",
       clientHint: "Rehab budget must be a non-negative number.",
     };
   }
@@ -149,6 +153,7 @@ export function buildDealAnalyzeRequest(
     if (purchasePrice === undefined) {
       return {
         ok: false,
+        reason: "purchasePrice",
         clientHint:
           "Purchase price is required and must be a positive number.",
       };
@@ -187,6 +192,7 @@ export function buildDealAnalyzeRequest(
   if (payoffAmount === undefined && requestedLoanAmount === undefined) {
     return {
       ok: false,
+      reason: "refiAmounts",
       clientHint:
         "Enter at least one of payoff amount or requested loan amount (positive numbers).",
     };
@@ -212,15 +218,18 @@ export function buildDealAnalyzeRequest(
   }
   const arv = parsePositiveNumber(fields.arv);
   const seasonedRefinance = fields.refinanceScenario === "refinance_seasoned";
-  if (
-    seasonedRefinance &&
-    (rehabBudget <= 0 ||
-      fields.borrowingRehabFunds !== "yes" ||
-      arv === undefined ||
-      !/^(?:tier\s*|t)?[01]$/i.test(tier))
-  ) {
+  const invalidFields: SeasonedInput[] = [];
+  if (seasonedRefinance) {
+    if (fields.borrowingRehabFunds !== "yes") invalidFields.push("refinanceScenario");
+    else if (rehabBudget <= 0) invalidFields.push("rehabBudget");
+    if (arv === undefined) invalidFields.push("arv");
+    if (!/^(?:tier\s*|t)?[01]$/i.test(tier)) invalidFields.push("experienceTier");
+  }
+  if (invalidFields.length) {
     return {
       ok: false,
+      reason: "seasonedInputs",
+      invalidFields,
       clientHint:
         "Seasoned refinance with rehab requires a positive rehab budget, Taking rehab funds = Yes, a positive ARV, and experience Tier 0 or Tier 1. Confirm the property has been held for more than 180 days, or deselect this scenario to use generic refinance. No fallback calculation has been run.",
     };

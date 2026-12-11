@@ -35,15 +35,18 @@ export function analyzeDelayedPurchase(
     ...(deal.requestedLoanAmount !== undefined && { requestedLoanAmount: deal.requestedLoanAmount }),
   };
   const emptyPricing = { noteRatePercent: null, marginBps: null, discountPoints: null, lockDays: null };
-  const hold = (message: string): DealAnalyzeResponseV1 => ({
+  // Public remediation only: no policy values, thresholds or configuration details.
+  // A field list means the rep can check the inputs; a Pricing hold is not a data-entry error.
+  const hold = (message: string, action: string[] | "pricing" | "technical" = "pricing"): DealAnalyzeResponseV1 => ({
     schemaVersion: "deal_analyze.v1", loan: baseLoan,
-    analysis: { status: "incomplete", flags: [{ code: "DELAYED_PURCHASE_REVIEW", severity: "high", message }, ...existingFlags] },
+    analysis: { status: "incomplete", flags: [{ code: "DELAYED_PURCHASE_REVIEW", severity: "high", message,
+      context: Array.isArray(action) ? { disposition: "fields", fields: action } : { disposition: action } }, ...existingFlags] },
     pricing: { status: "needs_review", ...emptyPricing },
     cashToClose: { status: "needs_review", estimatedTotal: null, items: [] }, risks: [],
   });
   const input = assumptions?.delayedPurchase;
   if (deal.purpose !== "refinance" || deal.productType !== "bridge_refinance" || !isRecord(input)) {
-    return hold("Enter the delayed-purchase refinance facts to generate this sheet.");
+    return hold("The builder could not read the delayed-purchase information.", "technical");
   }
   const config = readReimbursementConfig();
   if (!config) return hold("Indicative delayed-purchase terms are unavailable. Confirm with Pricing.");
@@ -52,7 +55,9 @@ export function analyzeDelayedPurchase(
   }
   const bought = utcDay(input.purchaseDate), applied = utcDay(input.applicationDate);
   if (bought === null || applied === null || applied < bought || applied - bought > config.windowDays) {
-    return hold("Check the purchase and application dates. This timing cannot be quoted here.");
+    return bought === null || applied === null || applied < bought
+      ? hold("Enter both documented dates. The application date cannot be earlier than the original purchase.", ["purchaseDate", "applicationDate"])
+      : hold("If the documented purchase and application dates are correct, this timing needs Pricing review.");
   }
   if (typeof input.ongoingRehab !== "boolean" ||
       !config.eligibleProgress.includes(input.ongoingRehab ? "ongoing" : "complete")) {
@@ -73,17 +78,26 @@ export function analyzeDelayedPurchase(
   if (!price || paid === null || fees === null || assignments === null || concessions === null ||
     !arv || reserve === null || payoff === null || remaining === null ||
     (input.ongoingRehab ? remaining === 0 : remaining !== 0) || requested === null || requested === 0) {
-    return hold("Check the documented costs, payoff, remaining work and after-repair value. Enter nonnegative dollars and cents.");
+    const invalid = Object.entries({ purchasePrice: !price, paidImprovements: paid === null, eligibleAcquisitionCosts: fees === null,
+      assignmentFees: assignments === null, sellerConcessions: concessions === null, arv: !arv, payoff: payoff === null,
+      rehabPlan: reserve === null || (!input.ongoingRehab && remaining !== 0),
+      remainingRehabCost: remaining === null || (input.ongoingRehab && remaining === 0), requested: requested === null || requested === 0,
+    }).filter(([, problem]) => problem).map(([field]) => field);
+    return hold("Check the documented amounts and use dollars and cents.", invalid);
   }
   if (payoff > 0 && ((input.existingLender !== "t1f" && input.existingLender !== "other") ||
       !config.eligibleLenders.includes(input.existingLender))) {
-    return hold("Check the existing lender and confirm the appropriate refinance option with Pricing.");
+    return input.existingLender !== "t1f" && input.existingLender !== "other"
+      ? hold("Select the lender shown on the existing payoff.", ["existingLender"])
+      : hold("If the existing lender is correct, confirm the appropriate refinance option with Pricing.");
   }
   const basis = price + fees + assignments + paid - concessions;
   if (basis <= 0 || !Number.isSafeInteger(price + paid + fees + assignments + concessions) ||
     !Number.isSafeInteger(basis * Math.max(rule.ltcPct, rule.maxRehabPct)) ||
     !Number.isSafeInteger(arv * rule.arvPct) || !Number.isSafeInteger(remaining * 100)) {
-    return hold("The adjusted cost basis or property amounts are not valid for sizing.");
+    return hold("Check the purchase price, cost adjustments and property value against the acquisition documents.",
+      basis <= 0 ? ["sellerConcessions", "purchasePrice", "paidImprovements", "eligibleAcquisitionCosts", "assignmentFees"]
+        : ["purchasePrice", "sellerConcessions", "eligibleAcquisitionCosts", "assignmentFees", "paidImprovements", "arv", "remainingRehabCost"]);
   }
   const allowedFunding = rule.fundingShares.some(share =>
     share === 0 ? reserve === 0 : reserve > 0 && reserve === Math.floor(remaining * share / 100));
@@ -97,7 +111,7 @@ export function analyzeDelayedPurchase(
     return hold("The applicable sizing configuration needs review. Confirm this structure with Pricing.");
   }
   const costCap = Math.floor(basis * rule.ltcPct / 100) + reserve;
-  if (!Number.isSafeInteger(costCap)) return hold("Check the documented amounts before sizing.");
+  if (!Number.isSafeInteger(costCap)) return hold("Check the documented amounts before sizing.", ["purchasePrice", "paidImprovements", "remainingRehabCost"]);
   const totalCap = Math.min(costCap, Math.floor(arv * rule.arvPct / 100), Math.round(rule.maxTotal * 100));
   const total = Math.min(requested ?? totalCap, totalCap);
   const initial = total - reserve;
@@ -108,7 +122,15 @@ export function analyzeDelayedPurchase(
   const points = assumptions?.originationPointsPercent;
   const fee = assumptions?.originationFlatFee;
   if ((rate != null && (!percent(rate) || rate === 0)) || (points !== undefined && !percent(points)) ||
-    (fee !== undefined && cents(fee) === null)) return hold("Check the note rate, lender points and flat fee before quoting.");
+    (fee !== undefined && cents(fee) === null)) {
+    const invalid = Object.entries({
+      noteRatePercent: assumptions?.noteRatePercent != null && (!percent(rate) || rate === 0),
+      originationPointsPercent: points !== undefined && !percent(points),
+      originationFlatFee: fee !== undefined && cents(fee) === null,
+    }).filter(([, problem]) => problem).map(([field]) => field);
+    return invalid.length ? hold("Check the entered rate or fee against the intended terms.", invalid)
+      : hold("An indicative rate is unavailable. Confirm the terms with Pricing.");
+  }
   const flags: AnalysisFlag[] = [{ code: "DELAYED_PURCHASE_SIZED", severity: "info",
     message: "Indicative delayed-purchase sizing uses the documented cost basis and ARV; payoff does not increase the advance." }, ...existingFlags];
   if (requested !== undefined && requested > totalCap) flags.push({ code: "REQUEST_EXCEEDS_POLICY_MAX",

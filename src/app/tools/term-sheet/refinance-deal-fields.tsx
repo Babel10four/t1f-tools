@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { QuoteProblem } from "./quote-problem-panel";
 import type { LoanAssistantFields } from "../loan-structuring-assistant/build-deal-analyze-request";
 import {
   fieldError, normalizeDollars, normalizedRefinanceFields, numberOrNull, sumMoney,
@@ -11,6 +12,7 @@ type Props = {
   fields: LoanAssistantFields;
   disabled: boolean;
   review: boolean;
+  problem?: QuoteProblem | null;
   onChange: (patch: Partial<LoanAssistantFields>) => void;
 };
 
@@ -21,7 +23,7 @@ const currency = new Intl.NumberFormat("en-US", {
 const inputClass = "w-full rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-2 text-base text-[var(--text-primary)] shadow-sm focus:border-[var(--brand)] focus:outline-2 focus:outline-[var(--brand)]";
 const headingClass = "text-base font-semibold text-[var(--text-primary)]";
 
-function Input({ label, name, value, testId, onChange, hint, error, currencyInput = false, type = "text" }: {
+function Input({ label, name, value, testId, onChange, hint, error, problem, currencyInput = false, type = "text" }: {
   label: string;
   name: string;
   value: string;
@@ -29,6 +31,7 @@ function Input({ label, name, value, testId, onChange, hint, error, currencyInpu
   onChange: (raw: string) => void;
   hint?: string;
   error?: string;
+  problem?: QuoteProblem | null;
   currencyInput?: boolean;
   type?: "date" | "text";
 }) {
@@ -36,6 +39,8 @@ function Input({ label, name, value, testId, onChange, hint, error, currencyInpu
   // Keep separators under the cursor while editing; the shared deal stores a plain number.
   const [typed, setTyped] = useState<{ display: string; value: string } | null>(null);
   const display = typed?.value === value ? typed.display : value;
+  const key = name === "initialAdvance" ? "requestedLoanAmount" : name;
+  const flagged = problem?.fields?.some(field => field.key === key);
   return (
     <div className="space-y-1">
       <label htmlFor={id} className="block text-sm font-medium text-[var(--text-primary)]">{label}</label>
@@ -49,7 +54,8 @@ function Input({ label, name, value, testId, onChange, hint, error, currencyInpu
           onChange(next);
         }}
         onBlur={() => setTyped(null)}
-        aria-invalid={error ? true : undefined} aria-describedby={error || hint ? id + "-help" : undefined}
+        aria-invalid={error || (flagged && problem?.kind === "fields") ? true : undefined}
+        aria-describedby={error ? id + "-help" : [flagged && "quote-fix-" + key, hint && id + "-help"].filter(Boolean).join(" ") || undefined}
         className={inputClass}
       />
       {error || hint ? <p id={id + "-help"} className={"text-xs " + (error ? "text-red-700" : "text-[var(--text-muted)]")}>{error || hint}</p> : null}
@@ -65,7 +71,7 @@ function MoneyRow({ label, amount, prominent }: { label: string; amount: number 
   );
 }
 
-export function RefinanceDealFields({ fields, disabled, onChange, review }: Props) {
+export function RefinanceDealFields({ fields, disabled, onChange, review, problem }: Props) {
   // Existing drafts store the total commitment. Reopen them exactly as entered.
   const [totalMode, setTotalMode] = useState(() => Boolean(fields.requestedLoanAmount.trim()));
   const [selfFunded, setSelfFunded] = useState(false);
@@ -113,7 +119,7 @@ export function RefinanceDealFields({ fields, disabled, onChange, review }: Prop
   };
 
   function amount(name: RefinanceNumberField, label: string, testId: string, hint?: string, currencyInput = true) {
-    return <Input name={name} label={label} testId={testId} value={fields[name]} hint={hint}
+    return <Input name={name} label={label} testId={testId} value={fields[name]} hint={hint} problem={problem}
       currencyInput={currencyInput} error={fieldError(name, normalized[name])}
       onChange={(value) => changeAmount(name, value)} />;
   }
@@ -171,7 +177,7 @@ export function RefinanceDealFields({ fields, disabled, onChange, review }: Prop
             {choice !== "complete" && amount("rehabBudget", choice === "financed" ? "Future rehab draws ($)" : "Borrower-funded rehab budget ($)", "ts-refi-rehab",
               choice === "financed" ? "T1F reserves the full budget for draws." : "The borrower covers this amount separately.")}
             {totalMode ? amount("requestedLoanAmount", "Total loan requested ($)", "ts-refi-requested", "Includes any financed rehab. Leave blank to let the engine size from the payoff.") :
-              <Input label="Loan funds requested at closing ($)" name="initialAdvance" testId="ts-refi-initial" value={initialText}
+              <Input label="Loan funds requested at closing ($)" name="initialAdvance" testId="ts-refi-initial" value={initialText} problem={problem}
                 currencyInput onChange={(value) => updateSplit(value, rehabText)}
                 error={initialText.trim() && numberOrNull(initialText) === null ? "Enter a non-negative amount for funds at closing." : undefined}
                 hint="Enter the amount before rehab draws, or leave blank to size from the payoff." />}
@@ -208,7 +214,7 @@ export function RefinanceDealFields({ fields, disabled, onChange, review }: Prop
               <div className="mt-2">{arvInput}</div>
             </details>
           ) : arvInput}
-          <Input name="experienceTier" label={"Experience tier" + (seasoned ? " (0 or 1 required)" : " (optional)")} value={fields.experienceTier}
+          <Input name="experienceTier" label={"Experience tier" + (seasoned ? " (0 or 1 required)" : " (optional)")} value={fields.experienceTier} problem={problem}
             onChange={(value) => onChange({ experienceTier: value })} />
           {amount("fico", "FICO (optional)", "ts-refi-fico", undefined, false)}
         </div>
