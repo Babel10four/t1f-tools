@@ -24,6 +24,7 @@ import {
 import { useDealFormSession } from "../shared/use-deal-form-session";
 import { todayLocalYmd } from "../shared/closing-date";
 import { OfferComparisonViews } from "./offer-comparison-views";
+import { PurchaseAmountCheck } from "./purchase-amount-check";
 import { RefinancePurpose } from "./refinance-purpose";
 import { DelayedPurchaseEditor } from "./delayed-purchase-editor";
 import { RefinanceDealFields, normalizedRefinanceFields, validateRefinanceFields } from "./refinance-deal-fields";
@@ -387,6 +388,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
                 Purchase price <span className="text-red-600">*</span>
               </span>
               <input
+                id="purchase-price"
                 name="purchasePrice"
                 data-testid="ts-purchase-price"
                 value={fields.purchasePrice}
@@ -400,6 +402,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
                 Rehab budget
               </span>
               <input
+                id="purchase-rehab"
                 name="rehabBudget"
                 data-testid="ts-purchase-rehab"
                 value={fields.rehabBudget}
@@ -461,6 +464,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
                 Requested loan amount
               </span>
               <input
+                id="purchase-requested"
                 name="requestedLoanAmount"
                 data-testid="ts-purchase-requested"
                 value={fields.requestedLoanAmount}
@@ -594,6 +598,8 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         )}
 
         {flow === "purchase" ? documentDetails : null}
+        {flow === "purchase" && fields.borrowingRehabFunds === "yes" &&
+          <PurchaseAmountCheck fields={fields} calculator={calculator} hasPreview={previewIsCurrent} />}
 
         {!review && clientHint ? (
           <p className="text-sm text-amber-800 dark:text-amber-200" role="status">
