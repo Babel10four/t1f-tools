@@ -35,6 +35,7 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
   "/tools/pricing-calculator": "ready",
   "/tools/credit-copilot": "ready",
   "/tools/reviews": "ready",
+  "/tools/kpi-command": "ready",
   "/tools/email-templates": "ready",
   "/tools/deal-analyzer": "ready",
   "/tools/borrower-intel": "prototype",
@@ -140,6 +141,12 @@ export const TOOL_SHAPES: Record<string, ToolShape> = {
     inputs: ["Choose a rep or reporting month in the review library"],
     output:
       "KPI context, coaching priorities, and a focused monthly performance review.",
+    next: [],
+  },
+  "/tools/kpi-command": {
+    goal: "Open the existing sales performance dashboard.",
+    inputs: ["Select a reporting period in KPI Command"],
+    output: "Activity and performance figures in the original dashboard.",
     next: [],
   },
   "/tools/borrower-intel": {

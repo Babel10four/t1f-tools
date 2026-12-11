@@ -38,6 +38,17 @@ openssl rand -base64 32
 - **`/api/auth/login`** and **`/api/auth/logout`** stay outside the gate for bootstrapping sessions.
 - Production `*.vercel.app` aliases redirect to **`https://t1f.tools`** so browsers do not accumulate host-specific sessions. The signed-in workspace and build SHA are visible in the tool header.
 
+## KPI Command dashboard link
+
+The signed-in hub and rail link to `/tools/kpi-command`. Set the server-only
+`T1F_KPI_DASHBOARD_URL` to the dashboard owner's verified published reporting
+root for the intended environment (local or branch-scoped Preview; Production
+only when approved). Use the HTTPS Site root, not an editor, owner, individual
+rep, or tokenized link. Do not commit the destination or prefix this variable
+with `NEXT_PUBLIC_`. If it is missing or invalid, the page shows no external
+link. T1F.tools does not import KPI data, forward credentials, or change the
+dashboard's access controls.
+
 ## Admin document library (CONTENT-001)
 
 PDF metadata lives in **Postgres**; file bytes in **Vercel Blob** (private) when `BLOB_READ_WRITE_TOKEN` is set, otherwise **local** `.local-documents/` for development.
