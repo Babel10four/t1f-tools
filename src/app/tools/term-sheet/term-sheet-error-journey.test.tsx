@@ -20,6 +20,7 @@ const noSheet = () => {
   expect(screen.queryByTestId("ts-preview")).not.toBeInTheDocument();
   expect(screen.queryByTestId("ts-copy-summary")).not.toBeInTheDocument();
   expect(screen.queryByTestId("ts-download-pdf")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Draft borrower email" })).not.toBeInTheDocument();
 };
 
 describe("rep recovery from a term sheet error", () => {
@@ -61,9 +62,26 @@ describe("rep recovery from a term sheet error", () => {
     generate();
     expect(await screen.findByTestId("ts-preview")).toHaveTextContent(/Acquisition funds\s*\$180,000/);
     expect(screen.getByTestId("ts-copy-summary")).toBeEnabled();
+    const emailAction = () => screen.getByRole("button", { name: "Draft borrower email" });
+    const message = () => screen.getByRole("textbox", { name: "Email message" }) as HTMLTextAreaElement;
+    await user.click(emailAction());
+    expect(message().value).toContain("$230,000");
+    expect(message().value).toContain("$180,000");
+    expect(message().value).toContain("$50,000");
+    const requestCount = requests.length;
+    fireEvent.change(message(), { target: { value: "Edited privately for the sample deal" } });
+    expect(Object.values(sessionStorage).join("")).not.toContain("Edited privately");
+    expect(requests).toHaveLength(requestCount);
+    // Document identity can change without repricing; do not retain personalized edits.
+    fill("ts-meta-property", "123 Example Lane");
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+    await user.click(emailAction());
+    expect(message().value).not.toContain("Edited privately");
+    expect((screen.getByRole("textbox", { name: "Email subject" }) as HTMLInputElement).value).toContain("123 Example Lane");
 
     // Current program cannot fund the full holdback, not an input-format error.
     fill("ts-purchase-arv", "40000");
+    noSheet();
     fill("ts-purchase-requested", "230000");
     generate();
     const review = await screen.findByRole("alert", { name: "Confirm with Pricing" });
@@ -80,6 +98,14 @@ describe("rep recovery from a term sheet error", () => {
     expect(quote).toHaveTextContent(/Total loan[^$]*\$210,000/);
     expect(screen.queryByRole("alert", { name: "Confirm with Pricing" })).toBeNull();
     expect(screen.getByTestId("ts-download-pdf")).toBeEnabled();
+    await user.click(emailAction());
+    expect(message().value).toContain("$210,000");
+    expect(message().value).toContain("$160,000");
+    expect(message().value).toContain("$50,000");
+    expect(message().value).not.toContain("$230,000");
+    await user.click(screen.getByRole("button", { name: "Start new deal" }));
+    noSheet();
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
     expect(new Set(requests)).toEqual(new Set(["/api/deal/analyze"]));
   });
 });

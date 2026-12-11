@@ -7,11 +7,14 @@ import {
   buildDelayedPurchaseDocument, delayedPurchaseDocumentText, type DelayedPurchasePreviewProps,
 } from "./delayed-purchase-document";
 import { createDelayedPurchasePdf, delayedPurchaseFilename } from "./delayed-purchase-document-pdf";
+import { BorrowerEmailComposer } from "./borrower-email-composer";
+import { buildDelayedBorrowerEmail } from "./borrower-email-draft";
 
 export function DelayedPurchasePreview(props: DelayedPurchasePreviewProps) {
   const [notice, setNotice] = useState("");
   const doc = buildDelayedPurchaseDocument(props);
   if (!doc) return <p role="alert">The delayed-purchase terms are incomplete. No term sheet is available to export.</p>;
+  const email = buildDelayedBorrowerEmail(props.metadata, doc);
   return (
     <article aria-labelledby="delayed-sheet-heading" data-testid="delayed-purchase-preview"
       className="space-y-5 rounded-xl border border-[var(--border-subtle)] bg-white p-5 shadow-sm">
@@ -46,6 +49,7 @@ export function DelayedPurchasePreview(props: DelayedPurchasePreviewProps) {
         }}>Copy terms summary</Button>
       </div>
       <p role="status" className="text-sm">{notice}</p>
+      {email && <BorrowerEmailComposer key={JSON.stringify([props.metadata, email])} draft={email} />}
     </article>
   );
 }

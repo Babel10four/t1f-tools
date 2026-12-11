@@ -16,6 +16,8 @@ import {
 } from "../pricing-calculator/pricing-display";
 import { computeInitialLtcPercent, initialLtcDescription } from "@/lib/engines/deal/policy/initial-ltc-display";
 import { TermSheetExportBar } from "./term-sheet-export-bar";
+import { BorrowerEmailComposer } from "./borrower-email-composer";
+import { buildStandardBorrowerEmail } from "./borrower-email-draft";
 import { RefinanceResultSummary } from "./refinance-result-summary";
 import {
   buildTermSheetCtcEstimateRows,
@@ -104,6 +106,7 @@ export function TermSheetPreview({
 
   const cashModelInputRows = buildTermSheetCtcInputRows(request, response);
   const cashEstimateRows = buildTermSheetCtcEstimateRows(response, asOfDate);
+  const email = buildStandardBorrowerEmail(metadata, response);
 
   return (
     <article
@@ -134,6 +137,7 @@ export function TermSheetPreview({
         response={response}
         closingDate={closingDate}
       />
+      {email && <BorrowerEmailComposer key={JSON.stringify([metadata, email])} draft={email} />}
 
       <header className="border-b border-zinc-200 py-6 text-center dark:border-zinc-800">
         <T1fTermSheetLogo className="mx-auto mb-2" />
