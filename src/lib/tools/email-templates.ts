@@ -44,21 +44,12 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
     title: "Cold Call Follow-up",
     body: `Hey {{contact.firstname}},
 
-Thanks for taking my call today! As promised, here's a quick recap of how Tier One Funding can make your next deal easier and more profitable:
+Thanks for taking my call today. If you have a deal in mind, send me the property address, purchase price, and rehab budget. I'll put together current terms for your deal and let you know what we'd need to move forward.
 
-8.5 - 9.5 % Rates (Credit Score Dependent)
-0.5 - 1.0 origination points (Credit Score Dependent)
-$1,195 Service Fee
-No Appraisal, no inspection pre close
-3 Day Close
-100% rehab financing, Funds Advanced, not reimbursed. No proof of purchase, receipts or invoices necessary.
+If you'd rather get the borrower application started first, let me know and I'll send it for e-signature.
 
-If you get approved to borrow with us by the end of next week, I will lock in your first loan with us at 8.75% interest and a $2,000 flat fee (no origination points), whenever you bring us that first loan. I have attached our application here. Let me know if you would like me to send a copy for e-signature.
-
-Please reach out anytime. My cell for call or text is 208.247.9442
-
-Best,
-Barrett`,
+Thanks,
+{{Your Name}}`,
   },
   {
     id: "new-deal-intake",
