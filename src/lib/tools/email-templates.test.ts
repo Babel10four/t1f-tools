@@ -41,6 +41,17 @@ describe("email-templates library", () => {
     expect(new Set(vars).size).toBe(vars.length);
   });
 
+  it("keeps the default cold-call copy deal-specific without legacy promotional terms", () => {
+    const coldCall = EMAIL_TEMPLATES[0]!;
+    expect(coldCall.id).toBe("cold-call-follow-up");
+    const copy = templateToPlainText(coldCall);
+    expect(copy).toContain("property address, purchase price, and rehab budget");
+    expect(copy).toContain("current terms for your deal");
+    expect(copy).toContain("{{contact.firstname}}");
+    expect(copy).toContain("{{Your Name}}");
+    expect(copy).not.toMatch(/8\.75%|\$2,000|flat fee|no origination points|whenever you bring/i);
+  });
+
   it("templateToPlainText prefixes the subject when present and omits it otherwise", () => {
     const withSubject = EMAIL_TEMPLATES.find((t) => t.subject)!;
     expect(templateToPlainText(withSubject)).toContain(`Subject: ${withSubject.subject}`);
