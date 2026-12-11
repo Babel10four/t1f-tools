@@ -161,9 +161,12 @@ describe("recent purchase reimbursement", () => {
     fireEvent.click(screen.getByTestId("ts-generate-button"));
     expect(await screen.findByTestId("ts-preview")).toBeVisible();
     expect(submissions[0]).toMatchObject({ deal: { payoffAmount: 700000, requestedLoanAmount: 900000 }, programContext: { scenario: "refinance_seasoned" } });
+    fireEvent.click(screen.getByRole("button", { name: "Draft borrower email" }));
+    expect((screen.getByRole("textbox", { name: "Email subject" }) as HTMLInputElement).value).toMatch(/refinance/i);
 
     fireEvent.click(recentPurchase());
     expectDelayedEditorOnly();
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
     fireEvent.submit(screen.getByTestId("ts-form"));
     expect(submissions).toHaveLength(1);
 
@@ -258,6 +261,9 @@ describe("recent purchase reimbursement", () => {
     expect(preview).toHaveTextContent("$184,200");
     expect(preview).toHaveTextContent("$34,200"); // after payoff, before costs
     expect(preview).toHaveTextContent("14 months");
+    fireEvent.click(within(preview).getByRole("button", { name: "Draft borrower email" }));
+    const message = within(preview).getByRole("textbox", { name: "Email message" }) as HTMLTextAreaElement;
+    for (const currentTerm of ["$134,200", "$50,000", "$184,200"]) expect(message.value).toContain(currentTerm);
     expect(fetch).toHaveBeenCalledWith("/api/deal/analyze", expect.objectContaining({ headers: expect.objectContaining({ "X-T1F-Tool-Key": "term_sheet" }) }));
     expect(submissions[0]).toMatchObject({
       programContext: { scenario: "delayed_purchase_rehab" },
@@ -266,6 +272,8 @@ describe("recent purchase reimbursement", () => {
     });
     change(/cost of remaining rehab/i, "45000");
     expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Draft borrower email" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
     change(/cost of remaining rehab/i, "50000");
     expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
     generate();
