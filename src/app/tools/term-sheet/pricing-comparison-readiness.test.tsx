@@ -37,7 +37,7 @@ describe("pricing comparison readiness", () => {
   it("distinguishes duration from interest method without changing either offer’s modeled costs", () => {
     render(<PricingComparisonPanel />);
     const t1f = within(screen.getByRole("group", { name: "T1F Loan Economics" }));
-    const other = within(screen.getByRole("group", { name: "Competitor Loan Economics" }));
+    const other = within(screen.getByRole("group", { name: "Other Offer Loan Economics" }));
     const draw = t1f.getByRole("combobox", { name: "Interest method" });
     const dutch = other.getByRole("combobox", { name: "Interest method" });
     const share = screen.getByRole("textbox", { name: "Assumed average rehab drawn (%)" });
@@ -89,7 +89,7 @@ describe("pricing comparison readiness", () => {
     completeUnless();
     expect(screen.getByTestId("pc-comp-total-loan")).toHaveTextContent("$230,000");
     expect(screen.getByText("Enter other lender’s admin fees.")).toBeInTheDocument();
-    const otherSide = within(screen.getByRole("group", { name: "Competitor Loan Economics" }));
+    const otherSide = within(screen.getByRole("group", { name: "Other Offer Loan Economics" }));
     expect(otherSide.getAllByText("Not available", { exact: true })).toHaveLength(2);
     expect(gap()).not.toBeInTheDocument();
     expect(screen.queryByTestId("pc-upfront-savings")).not.toBeInTheDocument();
@@ -115,7 +115,7 @@ describe("pricing comparison readiness", () => {
         t1f: { structure: "non_dutch", leveragePercentOfPurchase: null, ratePercent: 8.5, originationPointsPercent: .5, adminFees: 1195 },
         competitor: { structure: "dutch", leveragePercentOfPurchase: null, ratePercent: 10, originationPointsPercent: 1, adminFees: 0 },
       }),
-      loanDurationMonths: 8, t1fRatePercent: 8.5, competitorRatePercent: 10,
+      loanDurationMonths: 8, averageDrawPercent: 50, t1fRatePercent: 8.5, competitorRatePercent: 10,
     });
 
     input("comp-admin", "15,00");
@@ -123,6 +123,37 @@ describe("pricing comparison readiness", () => {
     expect(screen.getByTestId("pc-comp-admin")).toHaveAccessibleDescription("Enter a valid value for this field.");
     expect(gap()).not.toBeInTheDocument();
     expect(pdfButton()).toBeDisabled();
+  });
+
+  it("updates both independent outcomes, the edited assumption and entered cents in the screen and export actions", async () => {
+    render(<PricingComparisonPanel />);
+    completeUnless("");
+    for (const [id, value] of Object.entries({
+      "initial-loan": "20000", duration: "12", "avg-holdback": "35%", "t1f-rate": "0", "comp-rate": "0",
+      "t1f-points": "0", "comp-points": "0", "t1f-admin": "100.49", "comp-admin": "100.50",
+    })) input(id, value);
+    const outcome = () => within(screen.getByRole("region", { name: "Cost comparison" }));
+    const otherSide = within(screen.getByRole("group", { name: "Other Offer Loan Economics" }));
+    expect(otherSide.getByText("Total interest, points & fees").nextElementSibling?.textContent).toBe("$100.50");
+    expect(outcome().getByText("T1F costs $0.01 less over 12 months")).toBeVisible();
+    expect(outcome().getByText(/35% of the rehab holdback over the modeled period/)).toBeVisible();
+    input("holdback", "0");
+    input("t1f-rate", "7.5");
+    input("t1f-admin", "0");
+    input("comp-admin", "300");
+    const total = "Other offer costs $1,200 less over 12 months";
+    const upfront = "T1F charges $300 less in upfront points & fees";
+    for (const line of [total, upfront]) expect(outcome().getByText(line)).toBeVisible();
+    expect(outcome().getByText(/Not applicable — no rehab holdback/)).toBeVisible();
+    fireEvent.click(copyButton());
+    fireEvent.click(pdfButton());
+    await waitFor(() => expect(copy).toHaveBeenCalledOnce());
+    for (const line of [total, upfront, "Not applicable — no rehab holdback"]) expect(copy.mock.calls[0][0]).toContain(line);
+    expect(pdf.mock.calls[0][0].averageDrawPercent).toBeNull();
+    input("t1f-rate", "0");
+    input("comp-admin", "0");
+    expect(outcome().getByText("Same estimated cost")).toBeVisible();
+    expect(outcome().getByText("Same upfront points & fees")).toBeVisible();
   });
 
   it("requires a purchase price when using leverage, with no fallback for invalid leverage", () => {
@@ -140,6 +171,32 @@ describe("pricing comparison readiness", () => {
     input("comp-leverage", "");
     expect(screen.getByTestId("pc-comp-total-loan")).toHaveTextContent("$230,000");
     expect(pdfButton()).toBeEnabled();
+  });
+
+  it("copies matching HTML and plain text with the entered draw and current on-screen outcomes", async () => {
+    class Item { constructor(readonly types: Record<string, Blob>) {} }
+    vi.stubGlobal("ClipboardItem", Item);
+    const write = vi.fn<(items: Item[]) => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { write } });
+    render(<PricingComparisonPanel />);
+    completeUnless("");
+    input("avg-holdback", "35.125%");
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(write).toHaveBeenCalledOnce());
+    const { types } = write.mock.calls[0][0][0];
+    const read = (blob: Blob) => new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsText(blob);
+    });
+    const html = new DOMParser().parseFromString(await read(types["text/html"]), "text/html");
+    for (const output of [await read(types["text/plain"]), html.body.textContent!]) {
+      expect(output).toContain("35.125% of the rehab holdback over the modeled period");
+      expect(output).toContain(gap()!.textContent);
+      expect(output).toContain(screen.getByTestId("pc-upfront-savings").textContent);
+      expect(output).not.toMatch(/T1F revenue|adjusted total/i);
+    }
   });
 
   it("does not require a draw assumption with confirmed zero holdback and still requires a valid duration", () => {
