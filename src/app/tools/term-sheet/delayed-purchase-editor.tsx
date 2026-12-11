@@ -119,14 +119,14 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
     return <div className="space-y-1">
       <FieldLabel id={id} label={label} required={required} />
       <div className="relative">
-      <input id={id} name={key} type={type} className={inputClass + " peer"} value={fields[key]} aria-required={required || undefined}
-        aria-invalid={feedback?.field === key || undefined}
-        aria-describedby={[hint && id + "-hint", feedback?.field === key && "delayed-feedback"].filter(Boolean).join(" ") || undefined}
-        inputMode={type === "date" ? undefined : key === "tier" || key === "fico" ? "numeric" : "decimal"}
-        onChange={event => edit(key, event.target.value)} />
-      {/* Keep the real input and selection stable for typing, paste, autofill, and assistive technology. */}
-      {grouped !== undefined && grouped !== fields[key] &&
-        <span aria-hidden="true" className="pointer-events-none absolute inset-px flex items-center overflow-hidden rounded-lg bg-white px-3 text-base text-[var(--text-primary)] peer-focus:hidden">{grouped}</span>}
+        <input id={id} name={key} type={type} className={inputClass + " peer"} value={fields[key]} aria-required={required || undefined}
+          aria-invalid={feedback?.field === key || undefined}
+          aria-describedby={[hint && id + "-hint", feedback?.field === key && "delayed-feedback"].filter(Boolean).join(" ") || undefined}
+          inputMode={type === "date" ? undefined : key === "tier" || key === "fico" ? "numeric" : "decimal"}
+          onChange={event => edit(key, event.target.value)} />
+        {/* Keep the real input and selection stable for typing, paste, autofill, and assistive technology. */}
+        {grouped !== undefined && grouped !== fields[key] &&
+          <span aria-hidden="true" className="pointer-events-none absolute inset-px flex items-center overflow-hidden rounded-lg bg-white px-3 text-base text-[var(--text-primary)] peer-focus:hidden">{grouped}</span>}
       </div>
       {hint && <p className="text-xs text-[var(--text-muted)]" id={id + "-hint"}>{hint}</p>}
     </div>;
