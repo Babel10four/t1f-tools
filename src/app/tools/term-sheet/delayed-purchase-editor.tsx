@@ -45,7 +45,6 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
   metadata: TermSheetLocalMetadata; documentDetails: ReactNode;
 }) {
   const [fields, setFields] = useState(readDraft);
-  const [editingMoney, setEditingMoney] = useState<DelayedKey | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [pending, setPending] = useState(false);
@@ -116,17 +115,19 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
   }
   function input(key: DelayedKey, label: string, hint?: string, type: "text" | "date" = "text", required = false) {
     const id = "delayed-" + key;
-    const money = moneyFields.has(key);
-    const value = money && editingMoney !== key ? (groupedDelayedDollars(fields[key]) ?? fields[key]) : fields[key];
+    const grouped = moneyFields.has(key) ? groupedDelayedDollars(fields[key]) : undefined;
     return <div className="space-y-1">
       <FieldLabel id={id} label={label} required={required} />
-      <input id={id} name={key} type={type} className={inputClass} value={value} aria-required={required || undefined}
+      <div className="relative">
+      <input id={id} name={key} type={type} className={inputClass + " peer"} value={fields[key]} aria-required={required || undefined}
         aria-invalid={feedback?.field === key || undefined}
         aria-describedby={[hint && id + "-hint", feedback?.field === key && "delayed-feedback"].filter(Boolean).join(" ") || undefined}
         inputMode={type === "date" ? undefined : key === "tier" || key === "fico" ? "numeric" : "decimal"}
-        onFocus={money ? () => setEditingMoney(key) : undefined}
-        onBlur={money ? () => setEditingMoney(null) : undefined}
         onChange={event => edit(key, event.target.value)} />
+      {/* Keep the real input and selection stable for typing, paste, autofill, and assistive technology. */}
+      {grouped !== undefined && grouped !== fields[key] &&
+        <span aria-hidden="true" className="pointer-events-none absolute inset-px flex items-center overflow-hidden rounded-lg bg-white px-3 text-base text-[var(--text-primary)] peer-focus:hidden">{grouped}</span>}
+      </div>
       {hint && <p className="text-xs text-[var(--text-muted)]" id={id + "-hint"}>{hint}</p>}
     </div>;
   }

@@ -83,18 +83,19 @@ describe("recent purchase reimbursement", () => {
     change("Remaining rehab", "financed");
     const remaining = screen.getByLabelText(/cost of remaining rehab/i);
     expect(remaining).toBeRequired();
-    expect(remaining.parentElement).toHaveTextContent("Required");
+    expect(remaining.parentElement?.parentElement).toHaveTextContent("Required");
     await user.click(remaining);
     await user.paste("$800,000.05");
     await user.tab();
-    expect(remaining).toHaveValue("800,000.05");
+    expect(remaining).toHaveValue("$800,000.05");
+    expect(remaining.nextElementSibling).toHaveTextContent("800,000.05");
     expect(entry("Remaining rehab")).toHaveTextContent("$800,000.05T1F financing requested");
     await user.click(remaining);
     await user.clear(remaining);
     await user.type(remaining, "80000.05");
     expect(remaining).toHaveValue("80000.05"); // no commas inserted under the caret
     await user.tab();
-    expect(remaining).toHaveValue("80,000.05");
+    expect(remaining.nextElementSibling).toHaveTextContent("80,000.05");
     change("Remaining rehab", "self-funded");
     expect(entry("Remaining rehab")).toHaveTextContent("$80,000.05Borrower-funded; not loan funds");
     change("Remaining rehab", "complete");
@@ -271,7 +272,7 @@ describe("recent purchase reimbursement", () => {
     await screen.findByTestId("delayed-purchase-preview");
     first.unmount();
     render(<TermSheetGeneratorClient />);
-    expect(screen.getByLabelText(/improvements already paid/i)).toHaveValue("20,000");
+    expect(screen.getByLabelText(/improvements already paid/i)).toHaveValue("20000");
     expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /start new deal/i }));
     openDelayed();
@@ -345,6 +346,6 @@ describe("recent purchase reimbursement", () => {
     await act(async () => { release(); });
     expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
     expect(screen.queryByTestId("ts-preview")).toBeNull();
-    expect(screen.getByLabelText(/after-repair value/i)).toHaveValue("360,000");
+    expect(screen.getByLabelText(/after-repair value/i)).toHaveValue("360000");
   });
 });
