@@ -80,6 +80,11 @@ describe("tools-registry (BRAND-001)", () => {
         label: "Rep Reviews",
         isPlaceholder: false,
       },
+      {
+        href: "/tools/kpi-command",
+        label: "KPI Command",
+        isPlaceholder: false,
+      },
     ]);
     const intel = TOOLS_NAV_SECTIONS.find((s) => s.id === "intel")!;
     expect(intel.links.map((l) => l.href)).toEqual([

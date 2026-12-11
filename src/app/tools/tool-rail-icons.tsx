@@ -228,6 +228,7 @@ export type RailIconId =
   | "file"
   | "cash"
   | "calendar"
+  | "chart"
   | "calculator"
   | "percent"
   | "map"
@@ -251,6 +252,12 @@ export function ToolRailIcon({ id }: { id: RailIconId }) {
       return <IconCash />;
     case "calendar":
       return <IconCalendar />;
+    case "chart":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={iconClass} aria-hidden>
+          <path d="M3 4v16h18M8 16v-4m5 4V6m5 10V9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     case "calculator":
       return <IconCalculator />;
     case "percent":

@@ -37,6 +37,7 @@ export default async function ToolsHubPage() {
   ].filter((tool): tool is LiveToolDef => Boolean(tool));
   const primaryHrefs = new Set(primaryTools.map((tool) => tool.href));
   const secondaryTools = [
+    ...hub.performanceTools,
     ...executionTools,
     ...hub.liveIntelTools,
     ...hub.resourcesTools,
@@ -116,7 +117,7 @@ export default async function ToolsHubPage() {
             More tools
           </h2>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Property context, communication, and additional quoting utilities.
+            Sales performance, property research, communication, and quoting tools.
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {secondaryTools.map((tool) => (

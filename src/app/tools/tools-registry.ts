@@ -109,7 +109,14 @@ export const REP_REVIEWS_TOOL: LiveToolDef = {
   ctaLabel: "Open",
 };
 
-export const REP_PERFORMANCE_TOOLS: LiveToolDef[] = [REP_REVIEWS_TOOL];
+export const KPI_COMMAND_TOOL: LiveToolDef = {
+  href: "/tools/kpi-command",
+  label: "KPI Command",
+  description: "Open the existing sales performance dashboard to compare activity and results by reporting period.",
+  ctaLabel: "Open",
+};
+
+export const REP_PERFORMANCE_TOOLS: LiveToolDef[] = [REP_REVIEWS_TOOL, KPI_COMMAND_TOOL];
 
 /** Decision layer — live (TICKET-009). */
 export const CREDIT_COPILOT_TOOL: LiveToolDef = {

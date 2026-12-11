@@ -19,6 +19,7 @@ const USER_NAV_HREFS = new Set([
   "/tools",
   "/tools/term-sheet",
   "/tools/reviews",
+  "/tools/kpi-command",
   "/tools/credit-copilot",
   "/tools/gis",
   "/tools/property-intel",
@@ -30,6 +31,7 @@ const USER_RAIL_HREFS = new Set([
   "/tools",
   "/tools/term-sheet",
   "/tools/reviews",
+  "/tools/kpi-command",
   "/tools/credit-copilot",
   "/tools/gis",
   "/tools/property-intel",
@@ -70,7 +72,7 @@ describe("tool-visibility (launch restriction)", () => {
 
   it("user hub model shows shipped rep tools and hides advanced tools", () => {
     const hub = filterHubPageModel("user");
-    expect(hub.performanceTools.map((t) => t.href)).toEqual(["/tools/reviews"]);
+    expect(hub.performanceTools.map((t) => t.href)).toEqual(["/tools/reviews", "/tools/kpi-command"]);
     expect(hub.liveIntelTools.map((t) => t.href)).toEqual([
       "/tools/gis",
       "/tools/property-intel",
@@ -107,7 +109,7 @@ describe("tool-visibility (launch restriction)", () => {
 
   it("admin hub model hides the calculator and retains intel and advanced tools", () => {
     const hub = filterHubPageModel("admin");
-    expect(hub.performanceTools.map((t) => t.href)).toEqual(["/tools/reviews"]);
+    expect(hub.performanceTools.map((t) => t.href)).toEqual(["/tools/reviews", "/tools/kpi-command"]);
     expect(hub.advancedTools.length).toBeGreaterThan(0);
     expect(hub.executionSequence).toHaveLength(4);
     expect(hub.executionSequence.map((x) => x.tool.href)).not.toContain("/tools/loan-calculator");

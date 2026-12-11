@@ -36,6 +36,7 @@ export const TOOL_HREF_AUDIENCES: Record<string, readonly ("user" | "admin")[]> 
   "/tools/disclosure-builder": ["admin"],
   "/tools/credit-copilot": ["user", "admin"],
   "/tools/reviews": ["user", "admin"],
+  "/tools/kpi-command": ["user", "admin"],
   "/tools/email-templates": ["user", "admin"],
   "/tools/deal-analyzer": ["admin"],
   "/tools/market-analyzer": ["admin"],

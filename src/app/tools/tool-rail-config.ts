@@ -1,4 +1,5 @@
 import type { RailIconId } from "./tool-rail-icons";
+import { KPI_COMMAND_TOOL } from "./tools-registry";
 
 export type ToolRailItem = {
   href: string;
@@ -44,6 +45,12 @@ export const TOOL_RAIL_ITEMS: ToolRailItem[] = [
     shortLabel: "Rep Reviews",
     title: "Rep Monthly Reviews",
     icon: "calendar",
+  },
+  {
+    href: KPI_COMMAND_TOOL.href,
+    shortLabel: KPI_COMMAND_TOOL.label,
+    title: "KPI Command — sales performance dashboard",
+    icon: "chart",
   },
   {
     href: "/tools/cash-to-close-estimator",
