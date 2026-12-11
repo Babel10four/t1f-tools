@@ -18,6 +18,7 @@ const fill = (id: string, value: string) => fireEvent.change(screen.getByTestId(
 const generate = () => fireEvent.click(screen.getByTestId("ts-generate-button"));
 const noSheet = () => {
   expect(screen.queryByTestId("ts-preview")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Requested vs. quoted" })).not.toBeInTheDocument();
   expect(screen.queryByTestId("ts-copy-summary")).not.toBeInTheDocument();
   expect(screen.queryByTestId("ts-download-pdf")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Draft borrower email" })).not.toBeInTheDocument();
@@ -59,8 +60,12 @@ describe("rep recovery from a term sheet error", () => {
     expect(screen.getByTestId("ts-purchase-arv")).toHaveFocus();
     expect(screen.getByTestId("ts-purchase-rehab")).toHaveValue("50000");
     fill("ts-purchase-arv", "400000");
+    fill("ts-purchase-requested", "230000");
     generate();
     expect(await screen.findByTestId("ts-preview")).toHaveTextContent(/Acquisition funds\s*\$180,000/);
+    const summary = () => screen.getByRole("region", { name: "Requested vs. quoted" });
+    expect(summary()).toHaveTextContent("The quote matches your $230,000 request");
+    expect(summary()).toHaveTextContent("$180,000 toward the purchase and the full $50,000 reserved for rehab.");
     expect(screen.getByTestId("ts-copy-summary")).toBeEnabled();
     const emailAction = () => screen.getByRole("button", { name: "Draft borrower email" });
     const message = () => screen.getByRole("textbox", { name: "Email message" }) as HTMLTextAreaElement;
@@ -96,6 +101,9 @@ describe("rep recovery from a term sheet error", () => {
     expect(quote).toHaveTextContent(/Acquisition funds\s*\$160,000/);
     expect(quote).toHaveTextContent(/Rehab loan\s*\$50,000/);
     expect(quote).toHaveTextContent(/Total loan[^$]*\$210,000/);
+    expect(summary()).toHaveTextContent(
+      "You requested $230,000. The quote is $210,000: $160,000 toward the purchase and the full $50,000 reserved for rehab.",
+    );
     expect(screen.queryByRole("alert", { name: "Confirm with Pricing" })).toBeNull();
     expect(screen.getByTestId("ts-download-pdf")).toBeEnabled();
     await user.click(emailAction());
