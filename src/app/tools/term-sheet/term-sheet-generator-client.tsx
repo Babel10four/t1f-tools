@@ -29,6 +29,9 @@ import { RefinancePurpose } from "./refinance-purpose";
 import { DelayedPurchaseEditor } from "./delayed-purchase-editor";
 import { RefinanceDealFields, normalizedRefinanceFields, validateRefinanceFields } from "./refinance-deal-fields";
 import { TermSheetPreview } from "./term-sheet-preview";
+import { QuoteProblemPanel, type QuoteProblem } from "./quote-problem-panel";
+import { apiProblem, buildProblem, hasQuoteEnvelope, singleFieldProblem, unsizedProblem } from "./standard-quote-problem";
+import { technicalProblem } from "./quote-problem";
 import type { TermSheetLocalMetadata } from "./term-sheet-types";
 
 const EMPTY_METADATA: TermSheetLocalMetadata = {
@@ -47,19 +50,7 @@ const documentFields = [
   { key: "propertyLabel", label: "Property address override", testId: "ts-meta-property" },
 ] as const;
 
-type DealAnalyzeErrorBody = {
-  error?: string;
-  code?: string;
-  issues?: { path?: string; message?: string }[];
-};
-
-type UiPhase =
-  | "idle"
-  | "editing"
-  | "submitting"
-  | "success"
-  | "error_4xx"
-  | "error_5xx";
+type UiPhase = "idle" | "editing" | "submitting" | "success";
 
 function focusGeneratedReview(section: HTMLElement | null) {
   section?.focus();
@@ -69,21 +60,19 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
   const { flow, setFlow, fields, setFields, resumedDraft, clearSession,
     purchaseReimbursementReview: review, setPurchaseReimbursementReview } = useDealFormSession();
   const quoteGeneration = useRef(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const [metadata, setMetadata] = useState<TermSheetLocalMetadata>(() => ({
     ...EMPTY_METADATA,
     preparedDate: todayLocalYmd(),
   }));
   const [phase, setPhase] = useState<UiPhase>("idle");
   const [dealNumber, setDealNumber] = useState(0);
-  const [clientHint, setClientHint] = useState<string | null>(null);
+  const [problem, setProblem] = useState<QuoteProblem | null>(null);
   const [successPayload, setSuccessPayload] = useState<{
     response: DealAnalyzeResponseV1;
     request: DealAnalyzeRequestV1;
     fields: LoanAssistantFields;
   } | null>(null);
-  const [error4xx, setError4xx] = useState<DealAnalyzeErrorBody | null>(null);
-  const [error5xx, setError5xx] = useState<string | null>(null);
-
   const disabled = phase === "submitting";
 
   /** Last illustrative suggested total whenever driving inputs ran; excludes manual requested edits. */
@@ -121,11 +110,9 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
   };
 
   const bumpToEditing = () => {
-    if (phase === "success" || phase === "error_4xx" || phase === "error_5xx") {
-      setPhase("editing");
-    } else if (phase === "idle") {
-      setPhase("editing");
-    }
+    ++quoteGeneration.current;
+    setProblem(null);
+    setPhase("editing");
   };
 
   const onField =
@@ -138,7 +125,6 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
           ? nextFields
           : applyPurchaseRequestedLoanSuggestion(nextFields, flow);
       });
-      setClientHint(null);
       bumpToEditing();
     };
 
@@ -154,7 +140,6 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
       next === "purchase" ? { ...f, refinanceScenario: "" } : f,
       next,
     ));
-    setClientHint(null);
     bumpToEditing();
   };
 
@@ -163,9 +148,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
     // even if they return to standard refinance with exactly the same inputs.
     quoteGeneration.current++;
     setSuccessPayload(null);
-    setError4xx(null);
-    setError5xx(null);
-    setClientHint(null);
+    setProblem(null);
     setPhase("editing");
     setPurchaseReimbursementReview(nextReview);
   };
@@ -174,32 +157,28 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
     setFields((f) =>
       applyPurchaseRequestedLoanSuggestion({ ...f, borrowingRehabFunds: next }, flow),
     );
-    setClientHint(null);
     bumpToEditing();
   };
 
   const runAnalyze = useCallback(async () => {
     if (review) return;
+    const generation = ++quoteGeneration.current;
+    setSuccessPayload(null);
+    setProblem(null);
+    const report = (next: QuoteProblem) => { setProblem(next); setPhase("editing"); };
     if (flow === "refinance") {
       const issue = validateRefinanceFields(fields);
       if (issue) {
-        setClientHint(issue);
-        setPhase("editing");
+        report(singleFieldProblem(issue.key, issue.message));
         return;
       }
     }
     const built = buildDealAnalyzeRequest(flow, flow === "refinance" ? normalizedRefinanceFields(fields) : fields);
     if (!built.ok) {
-      setClientHint(built.clientHint);
-      setPhase("editing");
+      report(buildProblem(built, fields));
       return;
     }
-    setClientHint(null);
-    setError4xx(null);
-    setError5xx(null);
-    setSuccessPayload(null);
     setPhase("submitting");
-    const generation = ++quoteGeneration.current;
 
     try {
       const res = await fetch("/api/deal/analyze", {
@@ -220,9 +199,11 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         parsed = undefined;
       }
 
-      if (res.ok && res.status === 200 && parsed && typeof parsed === "object") {
+      if (res.ok && res.status === 200 && hasQuoteEnvelope(parsed)) {
+        const blocked = unsizedProblem(parsed, flow, fields);
+        if (blocked) { report(blocked); return; }
         setSuccessPayload({
-          response: parsed as DealAnalyzeResponseV1,
+          response: parsed,
           request: built.request,
           fields,
         });
@@ -230,22 +211,10 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         return;
       }
 
-      if (res.status >= 400 && res.status < 500) {
-        const body: DealAnalyzeErrorBody =
-          parsed && typeof parsed === "object" && !Array.isArray(parsed)
-            ? (parsed as DealAnalyzeErrorBody)
-            : {};
-        setError4xx(body);
-        setPhase("error_4xx");
-        return;
-      }
-
-      setError5xx(`Server error (HTTP ${res.status}).`);
-      setPhase("error_5xx");
-    } catch (e) {
+      report(apiProblem(res.status, parsed, flow, fields));
+    } catch {
       if (generation !== quoteGeneration.current) return;
-      setError5xx(e instanceof Error ? e.message : "Network error.");
-      setPhase("error_5xx");
+      report(technicalProblem);
     }
   }, [flow, fields, review]);
 
@@ -255,9 +224,8 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
     lastSuggestedPurchaseRequestedRef.current = null;
     setMetadata({ ...EMPTY_METADATA, preparedDate: todayLocalYmd() });
     setSuccessPayload(null);
-    setError4xx(null);
-    setError5xx(null);
-    setClientHint(null);
+    ++quoteGeneration.current;
+    setProblem(null);
     setPhase("idle");
   }
 
@@ -269,6 +237,18 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
       (key) => (fields[key] ?? "") === (successPayload.fields[key] ?? ""),
     );
   const needsUpdate = successPayload !== null && !previewIsCurrent;
+  function focusProblemField(key: string) {
+    const inputs = formRef.current?.elements;
+    const control = inputs?.namedItem(key) ?? (key === "requestedLoanAmount" ? inputs?.namedItem("initialAdvance") : null);
+    if (!(control instanceof HTMLElement)) return;
+    const details = control.closest("details");
+    if (details) details.open = true;
+    control.focus();
+  }
+  function problemAttrs(key: keyof LoanAssistantFields) {
+    if (!problem?.fields?.some(item => item.key === key)) return {};
+    return { "aria-invalid": problem.kind === "fields" || undefined, "aria-describedby": "quote-fix-" + key };
+  }
   const documentDetails = (
     <details className="rounded-xl border border-zinc-200 bg-white px-4 py-3" open={flow === "purchase" ? true : undefined}>
       <summary className="cursor-pointer text-sm font-semibold">Document details</summary>
@@ -325,6 +305,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
       />
 
       <form
+        ref={formRef}
         className="flex flex-col gap-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm"
         data-testid="ts-form"
         onSubmit={(e) => {
@@ -389,6 +370,8 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
               </span>
               <input
                 id="purchase-price"
+                aria-required="true"
+                {...problemAttrs("purchasePrice")}
                 name="purchasePrice"
                 data-testid="ts-purchase-price"
                 value={fields.purchasePrice}
@@ -403,6 +386,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
               </span>
               <input
                 id="purchase-rehab"
+                {...problemAttrs("rehabBudget")}
                 name="rehabBudget"
                 data-testid="ts-purchase-rehab"
                 value={fields.rehabBudget}
@@ -448,10 +432,12 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
             <label className="flex flex-col gap-1 text-sm sm:col-span-2">
               <span className="font-medium text-zinc-800 dark:text-zinc-200">
                 ARV{" "}
-                <span className="font-normal text-zinc-500">(recommended)</span>
+                <span className="font-normal text-zinc-500">(required)</span>
               </span>
               <input
                 name="arv"
+                aria-required="true"
+                {...problemAttrs("arv")}
                 data-testid="ts-purchase-arv"
                 value={fields.arv}
                 onChange={onField("arv")}
@@ -465,6 +451,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
               </span>
               <input
                 id="purchase-requested"
+                {...problemAttrs("requestedLoanAmount")}
                 name="requestedLoanAmount"
                 data-testid="ts-purchase-requested"
                 value={fields.requestedLoanAmount}
@@ -483,6 +470,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
               </span>
               <input
                 name="termMonths"
+                {...problemAttrs("termMonths")}
                 value={fields.termMonths}
                 onChange={onField("termMonths")}
                 inputMode="numeric"
@@ -495,6 +483,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
               </span>
               <input
                 name="fico"
+                {...problemAttrs("fico")}
                 value={fields.fico}
                 onChange={onField("fico")}
                 inputMode="numeric"
@@ -568,10 +557,10 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
           <RefinanceDealFields
             fields={fields}
             review={review}
+            problem={problem}
             disabled={disabled}
             onChange={(patch) => {
               setFields((previous) => ({ ...previous, ...patch }));
-              setClientHint(null);
               bumpToEditing();
             }}
           />
@@ -601,11 +590,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         {flow === "purchase" && fields.borrowingRehabFunds === "yes" &&
           <PurchaseAmountCheck fields={fields} calculator={calculator} hasPreview={previewIsCurrent} />}
 
-        {!review && clientHint ? (
-          <p className="text-sm text-amber-800 dark:text-amber-200" role="status">
-            {clientHint}
-          </p>
-        ) : null}
+        {!review && problem && <QuoteProblemPanel problem={problem} onFocusField={focusProblemField} />}
 
         {!review && <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" data-testid="ts-generate-button" disabled={disabled}>
@@ -628,43 +613,6 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
         >
           Generating preview…
         </p>
-      ) : null}
-
-      {!review && error4xx && phase === "error_4xx" ? (
-        <div
-          data-testid="ts-error-4xx"
-          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-100"
-          role="alert"
-        >
-          {error4xx.error ? (
-            <p className="font-medium">{error4xx.error}</p>
-          ) : null}
-          {error4xx.code ? (
-            <p className="mt-1 font-mono text-xs">code: {error4xx.code}</p>
-          ) : null}
-          {error4xx.issues && error4xx.issues.length > 0 ? (
-            <ul className="mt-2 list-inside list-disc space-y-1 text-xs">
-              {error4xx.issues.map((issue, i) => (
-                <li key={i}>
-                  {issue.path ? (
-                    <span className="font-mono">{issue.path}: </span>
-                  ) : null}
-                  {issue.message ?? ""}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-
-      {!review && error5xx && phase === "error_5xx" ? (
-        <div
-          data-testid="ts-error-5xx"
-          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-100"
-          role="alert"
-        >
-          {error5xx}
-        </div>
       ) : null}
 
       {previewIsCurrent && successPayload ? (

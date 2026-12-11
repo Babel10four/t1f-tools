@@ -49,11 +49,11 @@ export function fieldError(key: RefinanceNumberField, raw: string): string | und
   if ("max" in rule && value > rule.max) return rule.label + " must be " + rule.max + " or less.";
 }
 
-export function validateRefinanceFields(fields: LoanAssistantFields): string | null {
+export function validateRefinanceFields(fields: LoanAssistantFields): { key: RefinanceNumberField; message: string } | null {
   const actual = normalizedRefinanceFields(fields);
   for (const key of Object.keys(numericRules) as RefinanceNumberField[]) {
     const message = fieldError(key, actual[key]);
-    if (message) return message;
+    if (message) return { key, message };
   }
   return null;
 }

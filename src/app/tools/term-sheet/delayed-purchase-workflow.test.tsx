@@ -284,16 +284,19 @@ describe("recent purchase reimbursement", () => {
     openDelayed();
     generate();
     expect(screen.getByLabelText("Original purchase date")).toHaveFocus();
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: /go to original purchase date/i })).toBeVisible();
     expect(submissions).toEqual([]);
     validInputs();
     change("Who holds the existing loan?", "t1f");
     generate();
-    expect(await screen.findByRole("alert")).toHaveTextContent("No term sheet generated");
+    expect(await screen.findByRole("alert")).toHaveAccessibleName("Confirm with Pricing");
+    expect(screen.getByRole("alert")).toHaveTextContent("existing lender");
     expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
     change("Who holds the existing loan?", "other");
     change("Original purchase date", "2025-01-01");
     generate();
-    expect(await screen.findByRole("alert")).toHaveTextContent("No term sheet generated");
+    expect(await screen.findByRole("alert")).toHaveAccessibleName("Confirm with Pricing");
+    expect(screen.getByRole("alert")).toHaveTextContent("documented purchase and application dates");
     expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
     change("Remaining rehab", "complete");
     change("Original purchase date", "2026-09-10");
@@ -305,7 +308,69 @@ describe("recent purchase reimbursement", () => {
     vi.stubGlobal("fetch", async () => Response.json({ pricing: { status: "indicative" },
       loan: { amount: 190000, acquisitionLoanAmount: 190000, rehabLoanAmount: 0 }, analysis: { flags: [] } }));
     generate();
-    expect(await screen.findByRole("alert")).toHaveTextContent("No term sheet generated");
+    expect(await screen.findByRole("alert")).toHaveAccessibleName("Try generating again");
+    expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
+  });
+
+  it("keeps an inconsistent pair of dates repairable without sending the rep to Pricing", async () => {
+    render(<TermSheetGeneratorClient />);
+    openDelayed(); validInputs();
+    change("Original purchase date", "2026-11-16");
+    generate();
+    const alert = await screen.findByRole("alert", { name: "Check these fields" });
+    expect(alert).not.toHaveTextContent("Pricing");
+    expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
+    fireEvent.click(within(alert).getByRole("button", { name: /go to application submission date/i }));
+    expect(screen.getByLabelText("Application submission date")).toHaveFocus();
+    change("Original purchase date", "2026-09-10");
+    expect(screen.queryByRole("alert")).toBeNull();
+    generate(); expect(await screen.findByTestId("delayed-purchase-preview")).toBeVisible();
+  });
+
+  it("opens the cost-basis adjustments and recovers from an unsupported adjusted basis", async () => {
+    render(<TermSheetGeneratorClient />);
+    openDelayed(); validInputs(); generate();
+    await screen.findByTestId("delayed-purchase-preview");
+    const concession = screen.getByLabelText(/seller concessions to deduct/i);
+    change(/seller concessions to deduct/i, "999999");
+    generate();
+    const alert = await screen.findByRole("alert", { name: "Check these fields" });
+    expect(alert).not.toHaveTextContent("Confirm with Pricing");
+    expect(concession.closest("details")).toHaveAttribute("open");
+    expect(concession).toHaveFocus();
+    expect(concession).toHaveAttribute("aria-invalid", "true");
+    fireEvent.click(within(alert).getByRole("button", { name: /go to documented purchase price/i }));
+    expect(screen.getByLabelText(/documented purchase price/i)).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
+    change(/seller concessions to deduct/i, "0"); generate();
+    expect(await screen.findByTestId("delayed-purchase-preview")).toBeVisible();
+  });
+
+  it.each([
+    { status: 401, title: "Sign in to continue" },
+    { status: 403, title: "Check your workspace access" },
+    { status: 503, title: "Try generating again" },
+  ])("handles HTTP $status without directing the rep to Pricing", async ({ status, title }) => {
+    render(<TermSheetGeneratorClient />);
+    openDelayed(); validInputs();
+    vi.stubGlobal("fetch", async () => new Response("internal service detail", { status }));
+    generate();
+    const alert = await screen.findByRole("alert", { name: title });
+    expect(alert).not.toHaveTextContent(/pricing|internal service detail/i);
+    expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
+    if (status === 401) expect(within(alert).getByRole("link")).toHaveAttribute("href", "/login?next=%2Ftools%2Fterm-sheet");
+  });
+
+  it("maps a recognized API field path and hides raw validation details", async () => {
+    render(<TermSheetGeneratorClient />);
+    openDelayed(); validInputs();
+    vi.stubGlobal("fetch", async () => Response.json({ code: "MISSING_COLLATERAL_VALUE",
+      issues: [{ path: "property.arv", message: "Internal validator details" }] }, { status: 400 }));
+    generate();
+    const alert = await screen.findByRole("alert", { name: "Check this field" });
+    expect(within(alert).getByRole("button", { name: /go to after-repair value/i })).toBeVisible();
+    expect(screen.getByLabelText(/after-repair value/i)).toHaveFocus();
+    expect(alert).not.toHaveTextContent(/pricing|validator details|property\.arv/i);
     expect(screen.queryByTestId("delayed-purchase-preview")).toBeNull();
   });
 

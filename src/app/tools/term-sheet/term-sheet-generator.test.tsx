@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEAL_FORM_SESSION_STORAGE_KEY, DEFAULT_DEAL_FORM_FIELDS } from "../shared/deal-form-session";
@@ -329,7 +329,10 @@ describe("TermSheetGeneratorClient", () => {
     fireEvent.change(input, { target: { value } });
     await user.click(screen.getByTestId("ts-generate-button"));
     expect(fetch).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toHaveTextContent("No fallback calculation has been run");
+    const panel = screen.getByRole("alert");
+    expect(panel).toHaveAccessibleName(field === "tier" ? "Confirm with Pricing" : "Check this field");
+    await user.click(within(panel).getByRole("button", { name: /Go to/ }));
+    expect(input).toHaveFocus();
     expect(screen.getByTestId("ts-refi-seasoned-scenario")).toBeChecked();
   });
 
@@ -499,7 +502,7 @@ describe("TermSheetGeneratorClient", () => {
     });
   });
 
-  it("renders 4xx panel with error, code, and issues", async () => {
+  it("translates a known 400 issue into a field action without raw server details", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() =>
@@ -522,12 +525,10 @@ describe("TermSheetGeneratorClient", () => {
       "100000",
     );
     await user.click(screen.getByTestId("ts-generate-button"));
-    await waitFor(() => {
-      expect(screen.getByTestId("ts-error-4xx")).toBeInTheDocument();
-    });
-    expect(screen.getByText("Bad request")).toBeInTheDocument();
-    expect(screen.getByText(/VALIDATION_FAILED/)).toBeInTheDocument();
-    expect(screen.getByText(/deal.purchasePrice/)).toBeInTheDocument();
+    const panel = await screen.findByRole("alert", { name: "Check this field" });
+    expect(panel).not.toHaveTextContent(/Bad request|VALIDATION_FAILED|deal\.purchasePrice/);
+    await user.click(within(panel).getByRole("button", { name: "Go to Purchase price" }));
+    expect(screen.getByTestId("ts-purchase-price")).toHaveFocus();
   });
 
   it("renders 5xx without fabricated issues list", async () => {
@@ -544,12 +545,9 @@ describe("TermSheetGeneratorClient", () => {
       "100000",
     );
     await user.click(screen.getByTestId("ts-generate-button"));
-    await waitFor(() => {
-      expect(screen.getByTestId("ts-error-5xx")).toBeInTheDocument();
-    });
-    expect(
-      within(screen.getByTestId("ts-error-5xx")).queryByRole("list"),
-    ).not.toBeInTheDocument();
+    const panel = await screen.findByRole("alert", { name: "Try generating again" });
+    expect(within(panel).queryByRole("list")).not.toBeInTheDocument();
+    expect(panel).not.toHaveTextContent(/Pricing|Internal error/);
   });
 
   it("network error uses generic 5xx panel", async () => {
@@ -564,9 +562,36 @@ describe("TermSheetGeneratorClient", () => {
       "100000",
     );
     await user.click(screen.getByTestId("ts-generate-button"));
-    await waitFor(() => {
-      expect(screen.getByTestId("ts-error-5xx")).toHaveTextContent(/Failed to fetch/);
-    });
+    const panel = await screen.findByRole("alert", { name: "Try generating again" });
+    expect(panel).toHaveTextContent("Keep your entries and try again");
+    expect(panel).not.toHaveTextContent(/Pricing|Failed to fetch/);
+  });
+
+  it.each([
+    [401, "Sign in to continue"], [403, "Check your workspace access"], [200, "Try generating again"],
+  ] as const)("does not send reps to Pricing for an access or unusable response (%s)", async (status, title) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status })));
+    render(<TermSheetGeneratorClient />);
+    fireEvent.change(screen.getByTestId("ts-purchase-price"), { target: { value: "200000" } });
+    fireEvent.click(screen.getByTestId("ts-generate-button"));
+    expect(await screen.findByRole("alert", { name: title })).not.toHaveTextContent(/Pricing/);
+    expect(screen.queryByTestId("ts-preview")).toBeNull();
+    expect(screen.getByTestId("ts-purchase-price")).toHaveValue("200000");
+  });
+
+  it("does not surface an old rejection after an edit while the request is pending", async () => {
+    let answer!: (r: Response) => void;
+    const pending = new Promise<Response>(resolve => { answer = resolve; });
+    vi.stubGlobal("fetch", vi.fn(() => pending));
+    render(<TermSheetGeneratorClient />);
+    fireEvent.change(screen.getByTestId("ts-purchase-price"), { target: { value: "200000" } });
+    fireEvent.click(screen.getByTestId("ts-generate-button"));
+    expect(screen.getByTestId("ts-submitting")).toBeVisible();
+    fireEvent.change(screen.getByTestId("ts-purchase-arv"), { target: { value: "400000" } });
+    await act(async () => answer(new Response(JSON.stringify({code: "MISSING_COLLATERAL_VALUE"}), { status: 400 })));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("ts-generate-button")).toBeEnabled();
+    expect(screen.queryByTestId("ts-preview")).toBeNull();
   });
 });
 
