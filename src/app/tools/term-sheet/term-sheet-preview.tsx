@@ -19,6 +19,7 @@ import { TermSheetExportBar } from "./term-sheet-export-bar";
 import { BorrowerEmailComposer } from "./borrower-email-composer";
 import { buildStandardBorrowerEmail } from "./borrower-email-draft";
 import { RefinanceResultSummary } from "./refinance-result-summary";
+import { purchaseQuoteSummary } from "./purchase-quote-summary";
 import {
   buildTermSheetCtcEstimateRows,
   buildTermSheetCtcInputRows,
@@ -91,6 +92,7 @@ export function TermSheetPreview({
   const riskGroups = groupRisksBySeverity(response.risks);
   const pricing = response.pricing;
   const loan = response.loan;
+  const purchaseSummary = purchaseQuoteSummary(loan, request?.deal.requestedLoanAmount);
   const scenarioBasis = termSheetScenarioBasis(request);
   const initialLtcPercent =
     request !== undefined
@@ -130,6 +132,13 @@ export function TermSheetPreview({
       {loan.purpose === "refinance" ? (
         <RefinanceResultSummary response={response} asOfDate={asOfDate} />
       ) : null}
+
+      {purchaseSummary && (
+        <section aria-labelledby="purchase-quote-heading" className="my-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-soft)] px-5 py-4 print:hidden">
+          <h3 id="purchase-quote-heading" className="text-sm font-semibold">Requested vs. quoted</h3>
+          <p className="mt-1 text-base leading-relaxed tabular-nums">{purchaseSummary}</p>
+        </section>
+      )}
 
       <TermSheetExportBar
         metadata={metadata}
