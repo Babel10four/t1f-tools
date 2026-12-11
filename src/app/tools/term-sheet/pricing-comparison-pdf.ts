@@ -8,7 +8,7 @@ import { jsPDF } from "jspdf";
 import { PRICING_COMPARISON_DISCLAIMER } from "@/lib/tools/disclaimer-copy";
 import {
   buildPricingComparisonLoanInfoRows,
-  buildPricingComparisonSavingsRows,
+  buildPricingComparisonOutcomeRows,
   buildPricingComparisonSideRows,
   COMPETITOR_LABEL,
   T1F_LABEL,
@@ -62,14 +62,15 @@ function drawKvRow(
   yTop: number,
   label: string,
   value: string,
+  labelFraction = 0.6,
 ): number {
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(TEXT_MUTED.r, TEXT_MUTED.g, TEXT_MUTED.b);
-  const labelLines = doc.splitTextToSize(label, colW * 0.6);
+  const labelLines = doc.splitTextToSize(label, colW * labelFraction);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(0, 0, 0);
-  const valueLines = doc.splitTextToSize(value, colW * 0.38);
+  const valueLines = doc.splitTextToSize(value, colW * (0.98 - labelFraction));
   const n = Math.max(labelLines.length, valueLines.length);
   const lineGap = 13;
   for (let i = 0; i < n; i++) {
@@ -88,11 +89,11 @@ function drawKvRow(
   return n * lineGap + 8;
 }
 
-export async function downloadPricingComparisonPdf(
+export function createPricingComparisonPdf(
   input: PricingComparisonExportInput,
-): Promise<void> {
+  logoData: string | null = null,
+): PdfDoc {
   const { result } = input;
-  const logoData = await logoDataUrl();
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   let y = MARGIN;
 
@@ -128,7 +129,7 @@ export async function downloadPricingComparisonPdf(
   doc.setTextColor(0, 0, 0);
   y += 18;
   for (const row of loanInfoRows) {
-    const h = drawKvRow(doc, MARGIN, fullColW, y, row.label, row.value);
+    const h = drawKvRow(doc, MARGIN, fullColW, y, row.label, row.value, 0.35);
     y += Math.max(h, 20);
   }
 
@@ -173,30 +174,13 @@ export async function downloadPricingComparisonPdf(
   }
   y = yCursor + 4;
 
-  // Savings highlight
-  doc.setDrawColor(110, 231, 183);
-  doc.setLineWidth(1.5);
-  doc.setFillColor(236, 253, 245);
-  const savingsRows = buildPricingComparisonSavingsRows(result);
-  const boxH = savingsRows.length * 22 + 16;
-  doc.roundedRect(MARGIN, y, fullColW, boxH, 6, 6, "FD");
-  let sy = y + 22;
-  for (const row of savingsRows) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(11);
-    doc.setTextColor(20, 83, 45);
-    doc.text(row.label, MARGIN + 12, sy);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-    doc.text(row.value, PAGE_W - MARGIN - 12, sy, { align: "right" });
-    sy += 22;
+  doc.setDrawColor(LINE_GREY.r, LINE_GREY.g, LINE_GREY.b);
+  doc.line(MARGIN, y, PAGE_W - MARGIN, y);
+  y += 18;
+  for (const row of buildPricingComparisonOutcomeRows(input)) {
+    y += drawKvRow(doc, MARGIN, fullColW, y, row.label, row.value, 0.35);
   }
-  y += boxH + 24;
-
-  if (y > PAGE_H - 140) {
-    doc.addPage();
-    y = MARGIN;
-  }
+  y += 12;
 
   // Disclaimer
   doc.setFont("helvetica", "normal");
@@ -204,9 +188,17 @@ export async function downloadPricingComparisonPdf(
   doc.setTextColor(120, 120, 120);
   for (const line of PRICING_COMPARISON_DISCLAIMER) {
     const wrapped = doc.splitTextToSize(line, fullColW);
+    if (y + (wrapped.length - 1) * 11 > PAGE_H - MARGIN) {
+      doc.addPage();
+      y = MARGIN;
+    }
     doc.text(wrapped, MARGIN, y);
     y += wrapped.length * 11 + 4;
   }
 
-  doc.save("pricing-comparison.pdf");
+  return doc;
+}
+
+export async function downloadPricingComparisonPdf(input: PricingComparisonExportInput): Promise<void> {
+  createPricingComparisonPdf(input, await logoDataUrl()).save("pricing-comparison.pdf");
 }

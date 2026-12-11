@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { formatMoneyWholeDollars } from "../loan-structuring-assistant/display-helpers";
 import {
   computePricingComparison,
   type LoanStructure,
@@ -11,6 +10,8 @@ import {
 import {
   buildPricingComparisonEmailHtml,
   buildPricingComparisonPlainText,
+  buildPricingComparisonOutcomeRows,
+  comparisonMoney, drawAssumptionRow,
   type PricingComparisonExportInput,
 } from "./pricing-comparison-export";
 import { downloadPricingComparisonPdf } from "./pricing-comparison-pdf";
@@ -111,9 +112,11 @@ export function PricingComparisonPanel() {
   const exportInput: PricingComparisonExportInput | null = readiness.readyToShare ? {
     result,
     loanDurationMonths: readiness.model.loanDurationMonths,
+    averageDrawPercent: readiness.model.holdbackAmount === 0 ? null : readiness.fields["pc-avg-holdback"].value,
     t1fRatePercent: readiness.model.t1f.ratePercent,
     competitorRatePercent: readiness.model.competitor.ratePercent,
   } : null;
+  const drawDisclosure = exportInput && drawAssumptionRow(exportInput.averageDrawPercent);
 
   async function onCopyForEmail() {
     if (!exportInput) return;
@@ -146,7 +149,7 @@ export function PricingComparisonPanel() {
     ) : null;
   }
 
-  const known = (ready: boolean, value: number) => ready ? formatMoneyWholeDollars(value) : "Not available";
+  const known = (ready: boolean, value: number) => ready ? comparisonMoney(value) : "Not available";
 
   const setSide =
     (
@@ -196,15 +199,15 @@ export function PricingComparisonPanel() {
           </div>
         </div>
         <p className="max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-          Enter the competitor&apos;s pricing and terms alongside T1F&apos;s to estimate the
-          borrower&apos;s savings. Set a purchase price to compare leverage — e.g. a competitor
+          Compare the estimated cost of two offers using their pricing and terms.
+          Set a purchase price to compare leverage — e.g. a competitor
           offering 90%, 95%, or 100% of the purchase price. Illustrative and non-binding — interest
           is a simple estimate, not an amortization schedule. Check each offer’s interest method and the draw assumption before sharing. Export hides internal-only figures.
         </p>
         {!readiness.readyToShare && (
           <div className="rounded-lg border border-zinc-300 bg-zinc-50 p-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
             <p className="font-medium" aria-live="polite">Comparison not ready to share</p>
-            <p className="mt-1">Complete both offers to see savings or export. Enter 0 for confirmed zero fees or points.</p>
+            <p className="mt-1">Complete both offers to compare costs or export. Enter 0 for confirmed zero fees or points.</p>
             {readiness.messages.length > 0 && <details className="mt-2">
               <summary className="cursor-pointer">What’s missing or invalid?</summary>
               <ul className="ml-5 mt-1 list-disc">{readiness.messages.map(message => <li key={message}>{message}</li>)}</ul>
@@ -389,7 +392,7 @@ export function PricingComparisonPanel() {
             {readiness.t1f.downPayment && result.t1f.borrowerDownPayment !== null ? (
               <ResultRow
                 label="Borrower down payment"
-                value={formatMoneyWholeDollars(result.t1f.borrowerDownPayment)}
+                value={comparisonMoney(result.t1f.borrowerDownPayment)}
               />
             ) : null}
             <ResultRow label="Interest" value={known(readiness.t1f.interest, result.t1f.interest)} />
@@ -419,7 +422,7 @@ export function PricingComparisonPanel() {
         {/* Competitor Loan Economics */}
         <fieldset className="flex flex-col gap-4 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
           <legend className="px-1 text-sm font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300">
-            Competitor Loan Economics
+            Other Offer Loan Economics
           </legend>
           <label className={labelClass}>
             <span id="pc-comp-method-label" className={labelSpanClass}>{interestMethodLabel}</span>
@@ -506,7 +509,7 @@ export function PricingComparisonPanel() {
             {readiness.competitor.downPayment && result.competitor.borrowerDownPayment !== null ? (
               <ResultRow
                 label="Borrower down payment"
-                value={formatMoneyWholeDollars(result.competitor.borrowerDownPayment)}
+                value={comparisonMoney(result.competitor.borrowerDownPayment)}
               />
             ) : null}
             <ResultRow
@@ -531,36 +534,19 @@ export function PricingComparisonPanel() {
       </div>
 
       {/* Comparison */}
-      {readiness.readyToShare && <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-lg border-2 border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
-            Pricing Gap
-          </p>
-          <p
-            data-testid="pc-pricing-gap"
-            className="mt-1 text-2xl font-semibold tabular-nums text-emerald-900 dark:text-emerald-100"
-          >
-            {formatMoneyWholeDollars(result.pricingGap)}
-          </p>
-          <p className="mt-1 text-xs text-emerald-800/80 dark:text-emerald-300/80">
-            Total interest, points &amp; fees saved with T1F vs the competitor.
-          </p>
-        </div>
-        <div className="rounded-lg border-2 border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
-            Upfront Savings
-          </p>
-          <p
-            data-testid="pc-upfront-savings"
-            className="mt-1 text-2xl font-semibold tabular-nums text-emerald-900 dark:text-emerald-100"
-          >
-            {formatMoneyWholeDollars(result.upfrontSavings)}
-          </p>
-          <p className="mt-1 text-xs text-emerald-800/80 dark:text-emerald-300/80">
-            Difference in upfront points &amp; fees (competitor minus T1F).
-          </p>
-        </div>
-      </div>}
+      {exportInput && drawDisclosure && <section aria-label="Cost comparison" className="space-y-3">
+        <dl className="grid gap-4 sm:grid-cols-2">
+          {buildPricingComparisonOutcomeRows(exportInput).map((row, i) =>
+            <div key={row.label} className="rounded-lg border border-zinc-300 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-900">
+              <dt className="text-sm text-zinc-700 dark:text-zinc-300">{row.label}</dt>
+              <dd data-testid={i === 0 ? "pc-pricing-gap" : "pc-upfront-savings"} className="mt-1 text-lg font-semibold tabular-nums">
+                {row.value}
+              </dd>
+            </div>
+          )}
+        </dl>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">{drawDisclosure.label}: {drawDisclosure.value}.</p>
+      </section>}
     </section>
   );
 }
