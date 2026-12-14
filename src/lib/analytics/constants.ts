@@ -4,6 +4,10 @@ export const SALES_EVENT_TYPES = {
   exported: "term_sheet_exported_after_comparison",
   concern: "term_sheet_concern_selected",
   action: "term_sheet_concern_action",
+  quoted: "term_sheet_quote_ready",
+  followUp: "term_sheet_follow_up_copied",
+  competitor: "term_sheet_competitor_compared",
+  crm: "term_sheet_crm_note_copied",
 } as const;
 
 export const SALES_ALTERNATIVE_TOOL_KEY = "term_sheet_alternative";

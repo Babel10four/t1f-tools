@@ -8,10 +8,12 @@ import {
 } from "./delayed-purchase-document";
 import { createDelayedPurchasePdf, delayedPurchaseFilename } from "./delayed-purchase-document-pdf";
 import { BorrowerEmailComposer } from "./borrower-email-composer";
-import { buildDelayedBorrowerEmail } from "./borrower-email-draft";
+import { buildDelayedBorrowerEmail, followUpItems } from "./borrower-email-draft";
+import { useFollowUpCopies } from "./use-follow-up-copies";
 
 export function DelayedPurchasePreview(props: DelayedPurchasePreviewProps) {
   const [notice, setNotice] = useState("");
+  const copied = useFollowUpCopies();
   const doc = buildDelayedPurchaseDocument(props);
   if (!doc) return <p role="alert">The delayed-purchase terms are incomplete. No term sheet is available to export.</p>;
   const email = buildDelayedBorrowerEmail(props.metadata, doc);
@@ -49,7 +51,10 @@ export function DelayedPurchasePreview(props: DelayedPurchasePreviewProps) {
         }}>Copy terms summary</Button>
       </div>
       <p role="status" className="text-sm">{notice}</p>
-      {email && <BorrowerEmailComposer key={JSON.stringify([props.metadata, email])} draft={email} />}
+      {email && <BorrowerEmailComposer key={JSON.stringify([props.metadata, email])} draft={email}
+        items={followUpItems("delayed", (props.response.loan.rehabLoanAmount ?? 0) > 0)}
+        build={settings => buildDelayedBorrowerEmail(props.metadata, doc, settings)}
+        onMessageCopied={copied} />}
     </article>
   );
 }

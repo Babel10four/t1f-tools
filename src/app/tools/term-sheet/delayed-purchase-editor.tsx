@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { trackSalesEvent } from "@/lib/analytics/sales-engagement";
 import type { DealAnalyzeRequestV1 } from "@/lib/engines/deal/schemas/canonical-request";
 import type { DealAnalyzeResponseV1 } from "@/lib/engines/deal/schemas/canonical-response";
 import { DELAYED_PURCHASE_DRAFT_KEY } from "../shared/deal-form-session";
@@ -152,6 +153,7 @@ export function DelayedPurchaseEditor({ metadata, documentDetails }: {
       }
       setResult({ request: built.request, response });
       setStale(false);
+      trackSalesEvent("quoted");
     } catch {
       if (!controller.signal.aborted) setFeedback(technicalProblem);
     } finally {

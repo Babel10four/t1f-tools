@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { trackSalesEvent } from "@/lib/analytics/sales-engagement";
 import { BorrowerConcerns } from "./borrower-concerns";
+import { CrmNote } from "./crm-note";
 import { ScenarioEditor } from "./scenario-editor";
 import type { StandardQuote } from "./standard-quote";
 import { TermSheetPreview } from "./term-sheet-preview";
@@ -21,10 +22,12 @@ export function QuoteWorkspace({ active, metadata, onSelect, onShowOffer, onFocu
   const [panel, setPanel] = useState<Panel | null>(null);
   const [compared, setCompared] = useState(false);
   const emailEdited = useRef<boolean>(null);
+  const crmEdited = useRef<boolean>(null);
   const option = active === original ? "original" : "alternative";
 
   function select(quote: StandardQuote) {
-    if (emailEdited.current && !window.confirm("Switching options will replace your edited borrower email. Switch and discard your edits?")) return;
+    const edited = [emailEdited.current && "borrower email", crmEdited.current && "CRM note"].filter(Boolean).join(" and ");
+    if (edited && !window.confirm(`Switching options will replace your edited ${edited}. Switch and discard your edits?`)) return;
     onSelect(quote);
     if (quote !== original) trackSalesEvent("selected");
   }
@@ -39,6 +42,7 @@ export function QuoteWorkspace({ active, metadata, onSelect, onShowOffer, onFocu
     <TermSheetPreview
       metadata={metadata} request={active.request} response={active.response}
       closingDate={active.fields.closingDate} option={option} emailEdited={emailEdited}
+      crmNote={<CrmNote key={option} quote={active} editRef={crmEdited} />}
       onExport={compared ? () => trackSalesEvent("exported") : undefined}
     >
       <div className="min-w-0 space-y-3 pb-2 print:hidden">

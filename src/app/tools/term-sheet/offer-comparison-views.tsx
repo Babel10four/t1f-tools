@@ -1,10 +1,12 @@
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { FundingTimingPanel } from "./funding-timing-panel";
 import { PricingComparisonPanel } from "./pricing-comparison-panel";
+import type { StandardQuote } from "./standard-quote";
 
 export type OfferNavigation = { show: (view: "cost" | "timing") => void };
 
-export function OfferComparisonViews({ allowTiming, dealKey, ref }: {
+export function OfferComparisonViews({ allowTiming, dealKey, activeQuote, ref }: {
+  activeQuote?: StandardQuote;
   allowTiming: boolean;
   dealKey: string;
   ref?: Ref<OfferNavigation>;
@@ -53,7 +55,7 @@ export function OfferComparisonViews({ allowTiming, dealKey, ref }: {
           </div>
         </fieldset>
       )}
-      <div ref={costPanel} tabIndex={-1} hidden={showingTiming}><PricingComparisonPanel /></div>
+      <div ref={costPanel} tabIndex={-1} hidden={showingTiming}><PricingComparisonPanel activeQuote={activeQuote} /></div>
       {allowTiming && opened !== null && (
         <div hidden={!showingTiming} className="print:hidden">
           {changedDeal && <p className="mb-2 text-sm" role="status">Previous timing entries were cleared because the deal’s purchase price or property changed.</p>}

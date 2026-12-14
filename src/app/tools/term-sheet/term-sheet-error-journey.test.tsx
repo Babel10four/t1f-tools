@@ -46,6 +46,10 @@ describe("rep recovery from a term sheet error", () => {
     const requests: string[] = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       requests.push(url);
+      if (url === "/api/deal/engagement") {
+        expect(JSON.parse(String(init.body))).toEqual({ event: "quoted" });
+        return new Response(null, { status: 204 });
+      }
       return POST(new Request("http://localhost" + url, init));
     });
     render(<TermSheetGeneratorClient />);
@@ -114,6 +118,6 @@ describe("rep recovery from a term sheet error", () => {
     await user.click(screen.getByRole("button", { name: "Start new deal" }));
     noSheet();
     expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
-    expect(new Set(requests)).toEqual(new Set(["/api/deal/analyze"]));
+    expect(new Set(requests)).toEqual(new Set(["/api/deal/analyze", "/api/deal/engagement"]));
   });
 });

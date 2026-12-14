@@ -14,7 +14,8 @@ let submitted: DealAnalyzeRequestV1[];
 let analyzed: DealAnalyzeResponseV1[];
 
 function useRealEngine() {
-  vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
+    if (url === "/api/deal/engagement") return new Response(null, { status: 204 });
     const request = JSON.parse(String(init?.body)) as DealAnalyzeRequestV1;
     submitted.push(request);
     const result = await runDealAnalyze(request);

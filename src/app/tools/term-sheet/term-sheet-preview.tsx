@@ -18,7 +18,8 @@ import {
 import { computeInitialLtcPercent, initialLtcDescription } from "@/lib/engines/deal/policy/initial-ltc-display";
 import { TermSheetExportBar } from "./term-sheet-export-bar";
 import { BorrowerEmailComposer } from "./borrower-email-composer";
-import { buildStandardBorrowerEmail } from "./borrower-email-draft";
+import { buildStandardBorrowerEmail, followUpItems } from "./borrower-email-draft";
+import { useFollowUpCopies } from "./use-follow-up-copies";
 import { RefinanceResultSummary } from "./refinance-result-summary";
 import { purchaseQuoteSummary } from "./purchase-quote-summary";
 import {
@@ -83,11 +84,13 @@ export function TermSheetPreview({
   closingDate,
   children,
   emailEdited,
+  crmNote,
   option,
   onExport,
 }: {
   children?: ReactNode;
   emailEdited?: Ref<boolean>;
+  crmNote?: ReactNode;
   option?: "original" | "alternative";
   onExport?: () => void;
   metadata: TermSheetLocalMetadata;
@@ -118,6 +121,7 @@ export function TermSheetPreview({
   const cashModelInputRows = buildTermSheetCtcInputRows(request, response);
   const cashEstimateRows = buildTermSheetCtcEstimateRows(response, asOfDate);
   const email = buildStandardBorrowerEmail(metadata, response);
+  const copied = useFollowUpCopies();
 
   return (
     <article
@@ -158,7 +162,13 @@ export function TermSheetPreview({
         response={response}
         closingDate={closingDate}
       />
-      {email && <BorrowerEmailComposer key={JSON.stringify([option, metadata, email])} draft={email} editRef={emailEdited} />}
+      {email && <section aria-label="Follow up" className="flex min-w-0 flex-wrap items-start gap-2 py-3 print:hidden [&>div:has(section)]:w-full">
+        <BorrowerEmailComposer key={JSON.stringify([option, metadata, email])} draft={email} editRef={emailEdited}
+          items={followUpItems(loan.purpose, (loan.rehabLoanAmount ?? 0) > 0)}
+          build={settings => buildStandardBorrowerEmail(metadata, response, settings)}
+          onMessageCopied={copied} />
+        {crmNote}
+      </section>}
 
       <header className="border-b border-zinc-200 py-6 text-center dark:border-zinc-800">
         <T1fTermSheetLogo className="mx-auto mb-2" />
