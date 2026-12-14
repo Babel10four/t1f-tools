@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { trackConversion } from "@/lib/analytics/borrower-conversion";
 import { OUTCOMES, type Outcome, type Topic } from "@/lib/tools/no-deal";
+import { BorrowerSubmissionLink } from "../shared/borrower-submission-link";
 import { formatLocalYmdLong, parseLocalYmd, todayLocalYmd } from "../shared/closing-date";
 import { GUIDES, type Guide } from "./call-guides";
 import { fieldStyle, TalkingPoints, TopicPicker } from "./conversation-guide";
@@ -126,6 +127,7 @@ export function NoDealAssistant() {
         <p className="border-t border-[var(--border-subtle)] pt-3 text-sm text-[var(--text-muted)]">
           Review and copy only. Nothing is sent or added to HubSpot. Drafts stay on this page until you leave or reset.
         </p>
+        <BorrowerSubmissionLink />
       </Card>
     </div>
   );

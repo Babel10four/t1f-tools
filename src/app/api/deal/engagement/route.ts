@@ -1,11 +1,27 @@
 import { isConversionEvent } from "@/lib/analytics/borrower-conversion";
-import { CONVERSION_EVENT_TYPES, CONVERSION_TOOL_KEY, SALES_EVENT_TYPES } from "@/lib/analytics/constants";
+import {
+  CONVERSION_EVENT_TYPES,
+  CONVERSION_TOOL_KEY,
+  SALES_EVENT_TYPES,
+  SUBMISSION_EVENT_TYPES,
+  SUBMISSION_TOOL_KEY,
+} from "@/lib/analytics/constants";
 import { ANALYZE_TOOL_KEYS } from "@/lib/analytics/kpi-semantics";
 import { logPlatformEvent } from "@/lib/analytics/log-event";
 import { isSalesInteraction } from "@/lib/analytics/sales-engagement";
+import { isSubmissionEvent } from "@/lib/analytics/submission";
 import { getSessionPayloadFromRequest } from "@/lib/auth/session-server";
 
 function engagement(payload: unknown) {
+  if (isSubmissionEvent(payload)) {
+    return {
+      eventType: SUBMISSION_EVENT_TYPES[payload.event],
+      toolKey: SUBMISSION_TOOL_KEY,
+      metadata: payload.event === "submissionCheck"
+        ? { missing: [...payload.missing].sort(), review: payload.review }
+        : {},
+    };
+  }
   if (isConversionEvent(payload)) {
     return {
       eventType: CONVERSION_EVENT_TYPES[payload.event],

@@ -2,6 +2,7 @@ import type { AuthRole } from "@/lib/auth/constants";
 import {
   CREDIT_COPILOT_TOOL,
   ADVANCED_TOOLS,
+  BORROWER_SUBMISSION_TOOL,
   EXECUTION_LAYER_SEQUENCE,
   LIVE_INTEL_TOOLS,
   LIVE_TOOLS,
@@ -31,6 +32,7 @@ export const TOOL_HREF_AUDIENCES: Record<string, readonly ("user" | "admin")[]> 
   "/tools/loan-structuring-assistant": ["admin"],
   "/tools/term-sheet": ["user", "admin"],
   [NO_DEAL_YET_TOOL.href]: ["user", "admin"],
+  [BORROWER_SUBMISSION_TOOL.href]: ["user", "admin"],
   "/tools/cash-to-close-estimator": ["admin"],
   /** Launch: hide from user until re-enabled (see product / rail red-box scope). */
   "/tools/pricing-calculator": ["admin"],

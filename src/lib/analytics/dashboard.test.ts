@@ -15,6 +15,7 @@ describe("getDashboardKpis", () => {
     expect(kpis.totals.dealAnalyzerRuns).toBe(0);
     expect(kpis.totals.loanStructuringAssistantRuns).toBe(0);
     expect(kpis.conversion).toMatchObject({ uses: 0, topics: [], invitations: 0, prepared: 0 });
+    expect(kpis.readiness).toEqual({ checks: 0, clean: 0, flagged: 0, emails: 0, handoffs: 0, documents: [] });
     expect(kpis.termSheetCollateralAddresses).toEqual([]);
     expect(kpis.cashToCloseCollateralAddresses).toEqual([]);
     expect(kpis.recentEvents).toEqual([]);

@@ -134,6 +134,13 @@ export const NO_DEAL_YET_TOOL: LiveToolDef = {
   ctaLabel: "Open",
 };
 
+export const BORROWER_SUBMISSION_TOOL: LiveToolDef = {
+  href: "/tools/borrower-submission",
+  label: "Borrower Submission Assistant",
+  description: "Check application documents, draft a follow-up and prepare a loan expert handoff.",
+  ctaLabel: "Open",
+};
+
 export const EMAIL_TEMPLATES_TOOL: LiveToolDef = {
   href: "/tools/email-templates",
   label: "Email Templates",
@@ -142,7 +149,11 @@ export const EMAIL_TEMPLATES_TOOL: LiveToolDef = {
   ctaLabel: "Open",
 };
 
-export const RESOURCES_TOOLS: LiveToolDef[] = [NO_DEAL_YET_TOOL, EMAIL_TEMPLATES_TOOL];
+export const RESOURCES_TOOLS: LiveToolDef[] = [
+  NO_DEAL_YET_TOOL,
+  BORROWER_SUBMISSION_TOOL,
+  EMAIL_TEMPLATES_TOOL,
+];
 
 /** Shipped deal tools only. Unfinished placeholders stay out of the rep workspace. */
 export const EXECUTION_LAYER_SEQUENCE: Array<{

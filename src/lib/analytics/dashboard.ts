@@ -1,10 +1,18 @@
 import { and, count, desc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { documents, platformEvents, ruleSets } from "@/db/schema";
-import { CONVERSION_EVENT_TYPES, CONVERSION_TOOL_KEY, SALES_EVENT_TYPES, type AnalyticsStatus } from "./constants";
+import {
+  CONVERSION_EVENT_TYPES,
+  CONVERSION_TOOL_KEY,
+  SALES_EVENT_TYPES,
+  SUBMISSION_EVENT_TYPES,
+  SUBMISSION_TOOL_KEY,
+  type AnalyticsStatus,
+} from "./constants";
 import { summarizeConversion } from "./conversion-summary";
 import { ANALYZE_TOOL_KEYS } from "./kpi-semantics";
 import { summarizeSales } from "./sales-summary";
+import { summarizeSubmissions } from "./submission-summary";
 
 /** Preset windows (days) for admin dashboard filters — query `?window=7` etc. */
 export const DASHBOARD_WINDOW_PRESETS = [7, 30, 90, 180] as const;
@@ -31,6 +39,7 @@ export type DashboardKpis = {
   dbAvailable: boolean;
   sales: ReturnType<typeof summarizeSales>;
   conversion: ReturnType<typeof summarizeConversion>;
+  readiness: ReturnType<typeof summarizeSubmissions>;
   totals: {
     /** `deal_analyze_run` + tool_key = loan_structuring_assistant */
     loanStructuringAssistantRuns: number;
@@ -238,9 +247,10 @@ export async function getDashboardKpis(
     // and the per-event log. Only grouped rep workspace counts reach the page.
     const salesTypes = Object.values(SALES_EVENT_TYPES);
     const conversionTypes = Object.values(CONVERSION_EVENT_TYPES);
+    const submissionTypes = Object.values(SUBMISSION_EVENT_TYPES);
     const generalWindow = and(
       gte(platformEvents.createdAt, since),
-      notInArray(platformEvents.eventType, [...salesTypes, ...conversionTypes]),
+      notInArray(platformEvents.eventType, [...salesTypes, ...conversionTypes, ...submissionTypes]),
     );
     const repWindow = and(
       gte(platformEvents.createdAt, since),
@@ -253,7 +263,7 @@ export async function getDashboardKpis(
     const topic = sql<string | null>`${platformEvents.metadata}->>'topic'`;
     const first = sql<boolean | null>`${platformEvents.metadata}->'first' = 'true'::jsonb`;
     const outcome = sql<string | null>`${platformEvents.metadata}->>'outcome'`;
-    const [windowRows, salesRows, conversionRows] = await Promise.all([
+    const [windowRows, salesRows, conversionRows, submissionRows] = await Promise.all([
       db.select({
         createdAt: platformEvents.createdAt,
         eventType: platformEvents.eventType,
@@ -275,6 +285,15 @@ export async function getDashboardKpis(
           eq(platformEvents.toolKey, CONVERSION_TOOL_KEY),
         ))
         .groupBy(platformEvents.eventType, topic, first, outcome),
+      // Check metadata is limited to a sorted document code set and a review flag.
+      db.select({ eventType: platformEvents.eventType, metadata: platformEvents.metadata, count: count() })
+        .from(platformEvents)
+        .where(and(
+          repWindow,
+          inArray(platformEvents.eventType, submissionTypes),
+          eq(platformEvents.toolKey, SUBMISSION_TOOL_KEY),
+        ))
+        .groupBy(platformEvents.eventType, platformEvents.metadata),
     ]);
 
     const byDay = new Map<string, number>();
@@ -464,6 +483,7 @@ export async function getDashboardKpis(
       dbAvailable: true,
       sales: summarizeSales(salesRows),
       conversion: summarizeConversion(conversionRows),
+      readiness: summarizeSubmissions(submissionRows),
       totals: {
         loanStructuringAssistantRuns: await tallyTypedToolLegacy(
           "deal_analyze_run",
@@ -519,6 +539,7 @@ export async function getDashboardKpis(
       dbAvailable: false,
       sales: summarizeSales([]),
       conversion: summarizeConversion([]),
+      readiness: summarizeSubmissions([]),
       totals: { ...emptyTotals },
       errorsInWindow: 0,
       toolUsageByDay: [],

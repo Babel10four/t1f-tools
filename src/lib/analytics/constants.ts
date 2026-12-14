@@ -12,6 +12,13 @@ export const SALES_EVENT_TYPES = {
 
 export const SALES_ALTERNATIVE_TOOL_KEY = "term_sheet_alternative";
 
+export const SUBMISSION_TOOL_KEY = "borrower_submission";
+export const SUBMISSION_EVENT_TYPES = {
+  submissionCheck: "submission_check_completed",
+  submissionEmail: "submission_email_copied",
+  submissionHandoff: "submission_handoff_copied",
+} as const;
+
 export const CONVERSION_TOOL_KEY = "no_deal";
 export const CONVERSION_EVENT_TYPES = {
   topic: "no_deal_topic_selected",
@@ -32,6 +39,7 @@ export const ANALYTICS_EVENT_TYPES = [
   "term_sheet_generated",
   ...Object.values(SALES_EVENT_TYPES),
   ...Object.values(CONVERSION_EVENT_TYPES),
+  ...Object.values(SUBMISSION_EVENT_TYPES),
   "pricing_check_run",
   "cash_to_close_run",
   "credit_copilot_question",
@@ -59,6 +67,7 @@ export const ANALYTICS_TOOL_KEYS = [
   "term_sheet",
   SALES_ALTERNATIVE_TOOL_KEY,
   CONVERSION_TOOL_KEY,
+  SUBMISSION_TOOL_KEY,
   "credit_copilot",
   /** Voice session API — not Credit Copilot (TICKET-009A). */
   "voice_operator",

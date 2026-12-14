@@ -17,6 +17,7 @@ import {
   type PurchaseSuggestionPolicy,
 } from "../loan-structuring-assistant/requested-loan-suggest";
 import { useDealFormSession } from "../shared/use-deal-form-session";
+import { BorrowerSubmissionLink } from "../shared/borrower-submission-link";
 import { todayLocalYmd } from "../shared/closing-date";
 import { OfferComparisonViews, type OfferNavigation } from "./offer-comparison-views";
 import { PurchaseAmountCheck } from "./purchase-amount-check";
@@ -246,11 +247,14 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
                 <p key={line}>{line}</p>
               ))}
             />
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {resumedDraft
-                ? `Resumed ${resumedDraft.flow} draft${resumedDraft.address ? ` for ${resumedDraft.address}` : ""} from this tab.`
-                : "Deal inputs are saved in this tab until you start a new deal or close the tab."}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                {resumedDraft
+                  ? `Resumed ${resumedDraft.flow} draft${resumedDraft.address ? ` for ${resumedDraft.address}` : ""} from this tab.`
+                  : "Deal inputs are saved in this tab until you start a new deal or close the tab."}
+              </p>
+              <BorrowerSubmissionLink />
+            </div>
           </div>
         }
       />

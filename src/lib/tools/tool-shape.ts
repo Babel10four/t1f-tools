@@ -32,6 +32,7 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
   "/tools/loan-structuring-assistant": "ready",
   "/tools/term-sheet": "ready",
   "/tools/no-deal-yet": "ready",
+  "/tools/borrower-submission": "ready",
   "/tools/cash-to-close-estimator": "ready",
   "/tools/pricing-calculator": "ready",
   "/tools/credit-copilot": "ready",
@@ -111,6 +112,15 @@ export const TOOL_SHAPES: Record<string, ToolShape> = {
     next: [
       { href: "/tools/term-sheet", label: "Deal Sheet Builder" },
       { href: "/tools/email-templates", label: "Email Templates" },
+    ],
+  },
+  "/tools/borrower-submission": {
+    goal: "Check what’s missing, follow up with the borrower and prepare a loan expert handoff.",
+    inputs: ["Application stage", "Document status and follow-up date"],
+    output: "A file review, borrower follow-up and internal handoff to review and copy.",
+    next: [
+      { href: "/tools/no-deal-yet", label: "No Deal Yet" },
+      { href: "/tools/term-sheet", label: "Deal Sheet Builder" },
     ],
   },
   "/tools/cash-to-close-estimator": {
