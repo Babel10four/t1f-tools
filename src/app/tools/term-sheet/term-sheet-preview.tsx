@@ -1,3 +1,4 @@
+import type { ReactNode, Ref } from "react";
 import type { DealAnalyzeRequestV1 } from "@/lib/engines/deal/schemas/canonical-request";
 import type { DealAnalyzeResponseV1 } from "@/lib/engines/deal/schemas/canonical-response";
 import { DisclosureBanner } from "@/components/tools/disclosure-banner";
@@ -80,7 +81,15 @@ export function TermSheetPreview({
   request,
   response,
   closingDate,
+  children,
+  emailEdited,
+  option,
+  onExport,
 }: {
+  children?: ReactNode;
+  emailEdited?: Ref<boolean>;
+  option?: "original" | "alternative";
+  onExport?: () => void;
   metadata: TermSheetLocalMetadata;
   response: DealAnalyzeResponseV1;
   request?: DealAnalyzeRequestV1;
@@ -140,13 +149,16 @@ export function TermSheetPreview({
         </section>
       )}
 
+      {children}
       <TermSheetExportBar
+        key={option}
+        onExport={onExport}
         metadata={metadata}
         request={request}
         response={response}
         closingDate={closingDate}
       />
-      {email && <BorrowerEmailComposer key={JSON.stringify([metadata, email])} draft={email} />}
+      {email && <BorrowerEmailComposer key={JSON.stringify([option, metadata, email])} draft={email} editRef={emailEdited} />}
 
       <header className="border-b border-zinc-200 py-6 text-center dark:border-zinc-800">
         <T1fTermSheetLogo className="mx-auto mb-2" />

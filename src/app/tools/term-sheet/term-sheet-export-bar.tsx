@@ -13,7 +13,9 @@ export function TermSheetExportBar({
   request,
   response,
   closingDate,
+  onExport,
 }: {
+  onExport?: () => void;
   metadata: TermSheetLocalMetadata;
   request: DealAnalyzeRequestV1 | undefined;
   response: DealAnalyzeResponseV1;
@@ -26,16 +28,18 @@ export function TermSheetExportBar({
     const text = buildTermSheetPlainText(metadata, request, response, closingDate);
     try {
       await navigator.clipboard.writeText(text);
+      onExport?.();
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       window.alert("Could not copy to clipboard. Select text manually or try HTTPS.");
     }
-  }, [metadata, request, response, closingDate]);
+  }, [metadata, request, response, closingDate, onExport]);
 
-  const pdf = useCallback(() => {
-    void downloadTermSheetPdf(metadata, request, response, closingDate);
-  }, [metadata, request, response, closingDate]);
+  const pdf = useCallback(async () => {
+    await downloadTermSheetPdf(metadata, request, response, closingDate);
+    onExport?.();
+  }, [metadata, request, response, closingDate, onExport]);
 
   return (
     <div

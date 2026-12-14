@@ -167,6 +167,48 @@ function KpiCard({
   );
 }
 
+function SalesEngagement({ sales }: { sales: DashboardKpis["sales"] }) {
+  return (
+    <section aria-labelledby="sales-tool-engagement">
+      <h2 id="sales-tool-engagement" className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+        Sales Tool Engagement
+      </h2>
+      <p className="mb-3 mt-1 text-xs text-zinc-600 dark:text-zinc-300">
+        Rep workspace activity in the Term Sheet Creator. These are interactions, not
+        unique deals, individual reps or verified borrower objections. Admin activity is excluded.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <KpiCard label="Scenarios compared" value={sales.compared} hint="Successful side-by-side comparisons" />
+        <KpiCard label="Option B selected" value={sales.selected} />
+        <KpiCard label="Exports after comparison" value={sales.exported} hint="PDF downloads and copied terms" />
+        <KpiCard label="Objections explored" value={sales.concerns} />
+        <KpiCard
+          label="Objection-to-action rate"
+          value={sales.rate === null ? "—" : sales.rate + "%"}
+          hint={sales.actions + " next steps clicked ÷ " + sales.concerns + " objections selected in this window"}
+        />
+        <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/40">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Most selected objections
+          </h3>
+          {!sales.concerns ? (
+            <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">No objections selected.</p>
+          ) : (
+            <ol className="mt-2 space-y-1 text-sm">
+              {sales.topics.filter((topic) => topic.selections > 0).map((topic) => (
+                <li className="flex justify-between gap-2" key={topic.label}>
+                  <span>{topic.label}</span>
+                  <span className="font-medium tabular-nums">{topic.selections}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function AdminDashboardView({ kpis }: Props) {
   const { totals, dbAvailable } = kpis;
   if (!dbAvailable) {
@@ -251,12 +293,15 @@ export function AdminDashboardView({ kpis }: Props) {
         </div>
       </section>
 
+      <SalesEngagement sales={kpis.sales} />
+
       <section className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/40">
         <h2 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
           Utilization charts
         </h2>
         <p className="mb-4 mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Same rolling window as above. The bar chart totals all events; the stacked chart
+          Sales engagement events are reported separately above and excluded from these charts and the activity log.
+          The bar chart totals other events; the stacked chart
           shows the dominant <code className="font-mono text-[11px]">event_type</code>{" "}
           values per UTC day.
         </p>

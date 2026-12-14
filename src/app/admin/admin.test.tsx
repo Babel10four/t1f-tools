@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
 import { AdminShell } from "./admin-shell";
 import { ADMIN_PRIMARY_NAV } from "./admin-nav";
 import type { DashboardKpis } from "@/lib/analytics/dashboard";
+import { summarizeSales } from "@/lib/analytics/sales-summary";
 import { AdminDashboardView } from "./dashboard/dashboard-view";
 import { DocumentsManager } from "./documents/documents-manager";
 import { RulesManager } from "./rules/rules-manager";
@@ -80,6 +81,7 @@ function withinNav(nav: HTMLElement, name: string) {
 const MOCK_KPIS: DashboardKpis = {
   windowDays: 7,
   dbAvailable: true,
+  sales: summarizeSales([]),
   totals: {
     loanStructuringAssistantRuns: 3,
     dealAnalyzerRuns: 1,
@@ -131,6 +133,21 @@ describe("admin placeholder pages", () => {
     expect(screen.getByTestId("tool-usage-by-day")).toBeInTheDocument();
     expect(screen.getByTestId("admin-activity-log")).toBeInTheDocument();
     expect(screen.getByTestId("dashboard-usage-charts")).toBeInTheDocument();
+    expect(screen.getByText("Sales Tool Engagement")).toBeInTheDocument();
+    expect(screen.getByText("No objections selected.")).toBeInTheDocument();
+  });
+
+  it("shows ranked rep interactions and the recorded action ratio", () => {
+    const sales = summarizeSales([
+      { eventType: "term_sheet_concern_selected", concern: "cash", count: 3 },
+      { eventType: "term_sheet_concern_selected", concern: "draw", count: 1 },
+      { eventType: "term_sheet_concern_action", concern: "cash", count: 2 },
+    ]);
+    render(<AdminDashboardView kpis={{ ...MOCK_KPIS, sales }} />);
+    const panel = screen.getByRole("region", { name: "Sales Tool Engagement" });
+    expect(panel).toHaveTextContent("50%");
+    expect(panel).toHaveTextContent(/Cash at closing3.*Rehab funds upfront1/);
+    expect(panel).not.toHaveTextContent("term_sheet_concern");
   });
 
   it("dashboard explains missing DB when unavailable", () => {

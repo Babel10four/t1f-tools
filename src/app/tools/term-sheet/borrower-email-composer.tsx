@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 
 type Draft = { subject: string; body: string };
@@ -9,10 +9,11 @@ const fieldStyle =
   "block w-full min-w-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-chrome)] px-3 py-2 text-base text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]";
 
 /** The parent keys this editor to its source sheet and removes it when the quote is stale. */
-export function BorrowerEmailComposer({ draft }: { draft: Draft }) {
+export function BorrowerEmailComposer({ draft, editRef }: { draft: Draft; editRef?: Ref<boolean> }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(draft);
+  useImperativeHandle(editRef, () => text.subject !== draft.subject || text.body !== draft.body, [draft, text]);
   const [feedback, setFeedback] = useState("");
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);

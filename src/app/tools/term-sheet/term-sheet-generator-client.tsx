@@ -5,17 +5,11 @@ import type { ChangeEvent } from "react";
 import { DisclosureBanner } from "@/components/tools/disclosure-banner";
 import { ToolPageHeader } from "@/components/tools/tool-page-header";
 import { Button } from "@/components/ui/button";
-import type { DealAnalyzeRequestV1 } from "@/lib/engines/deal/schemas/canonical-request";
-import type { DealAnalyzeResponseV1 } from "@/lib/engines/deal/schemas/canonical-response";
 import {
   TERM_SHEET_DISCLAIMER_DETAILS,
   TERM_SHEET_DISCLAIMER_SUMMARY,
 } from "@/lib/tools/disclaimer-copy";
-import {
-  buildDealAnalyzeRequest,
-  type LoanAssistantFields,
-  type LoanAssistantFlow,
-} from "../loan-structuring-assistant/build-deal-analyze-request";
+import type { LoanAssistantFields, LoanAssistantFlow } from "../loan-structuring-assistant/build-deal-analyze-request";
 import {
   purchaseRequestedLoanSuggestedString,
   purchaseRequestedLoanSuggestionDescription,
@@ -23,15 +17,14 @@ import {
 } from "../loan-structuring-assistant/requested-loan-suggest";
 import { useDealFormSession } from "../shared/use-deal-form-session";
 import { todayLocalYmd } from "../shared/closing-date";
-import { OfferComparisonViews } from "./offer-comparison-views";
+import { OfferComparisonViews, type OfferNavigation } from "./offer-comparison-views";
 import { PurchaseAmountCheck } from "./purchase-amount-check";
 import { RefinancePurpose } from "./refinance-purpose";
 import { DelayedPurchaseEditor } from "./delayed-purchase-editor";
-import { RefinanceDealFields, normalizedRefinanceFields, validateRefinanceFields } from "./refinance-deal-fields";
-import { TermSheetPreview } from "./term-sheet-preview";
+import { RefinanceDealFields } from "./refinance-deal-fields";
+import { QuoteWorkspace } from "./quote-workspace";
+import { requestStandardQuote, type StandardQuote } from "./standard-quote";
 import { QuoteProblemPanel, type QuoteProblem } from "./quote-problem-panel";
-import { apiProblem, buildProblem, hasQuoteEnvelope, singleFieldProblem, unsizedProblem } from "./standard-quote-problem";
-import { technicalProblem } from "./quote-problem";
 import type { TermSheetLocalMetadata } from "./term-sheet-types";
 
 const EMPTY_METADATA: TermSheetLocalMetadata = {
@@ -68,11 +61,8 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
   const [phase, setPhase] = useState<UiPhase>("idle");
   const [dealNumber, setDealNumber] = useState(0);
   const [problem, setProblem] = useState<QuoteProblem | null>(null);
-  const [successPayload, setSuccessPayload] = useState<{
-    response: DealAnalyzeResponseV1;
-    request: DealAnalyzeRequestV1;
-    fields: LoanAssistantFields;
-  } | null>(null);
+  const [successPayload, setSuccessPayload] = useState<StandardQuote | null>(null);
+  const offers = useRef<OfferNavigation>(null);
   const disabled = phase === "submitting";
 
   /** Last illustrative suggested total whenever driving inputs ran; excludes manual requested edits. */
@@ -165,56 +155,15 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
     const generation = ++quoteGeneration.current;
     setSuccessPayload(null);
     setProblem(null);
-    const report = (next: QuoteProblem) => { setProblem(next); setPhase("editing"); };
-    if (flow === "refinance") {
-      const issue = validateRefinanceFields(fields);
-      if (issue) {
-        report(singleFieldProblem(issue.key, issue.message));
-        return;
-      }
-    }
-    const built = buildDealAnalyzeRequest(flow, flow === "refinance" ? normalizedRefinanceFields(fields) : fields);
-    if (!built.ok) {
-      report(buildProblem(built, fields));
-      return;
-    }
     setPhase("submitting");
-
-    try {
-      const res = await fetch("/api/deal/analyze", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-T1F-Tool-Key": "term_sheet",
-        },
-        body: JSON.stringify(built.request),
-      });
-
-      const text = await res.text();
-      if (generation !== quoteGeneration.current) return;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = undefined;
-      }
-
-      if (res.ok && res.status === 200 && hasQuoteEnvelope(parsed)) {
-        const blocked = unsizedProblem(parsed, flow, fields);
-        if (blocked) { report(blocked); return; }
-        setSuccessPayload({
-          response: parsed,
-          request: built.request,
-          fields,
-        });
-        setPhase("success");
-        return;
-      }
-
-      report(apiProblem(res.status, parsed, flow, fields));
-    } catch {
-      if (generation !== quoteGeneration.current) return;
-      report(technicalProblem);
+    const result = await requestStandardQuote(flow, fields);
+    if (generation !== quoteGeneration.current) return;
+    if ("problem" in result) {
+      setProblem(result.problem);
+      setPhase("editing");
+    } else {
+      setSuccessPayload(result.quote);
+      setPhase("success");
     }
   }, [flow, fields, review]);
 
@@ -231,7 +180,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
 
   // The export must always describe the inputs that produced the engine response,
   // including the closing date used for the per-diem calculation.
-  const previewIsCurrent = !review && successPayload !== null
+  const previewIsCurrent = !review && phase === "success" && successPayload !== null
     && successPayload.request.deal.purpose === flow
     && (Object.keys(fields) as (keyof LoanAssistantFields)[]).every(
       (key) => (fields[key] ?? "") === (successPayload.fields[key] ?? ""),
@@ -623,18 +572,22 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
           ref={focusGeneratedReview}
         >
           {flow === "refinance" ? documentDetails : null}
-          <TermSheetPreview
+          <QuoteWorkspace
             metadata={{ ...metadata, propertyLabel: metadata.propertyLabel.trim() || successPayload.fields.collateralPropertyAddress.trim() }}
-            request={successPayload.request}
-            response={successPayload.response}
-            closingDate={successPayload.fields.closingDate}
+            active={successPayload}
+            onSelect={(quote) => {
+              setFields(quote.fields);
+              setSuccessPayload(quote);
+            }}
+            onShowOffer={view => offers.current?.show(view)}
+            onFocusField={focusProblemField}
           />
         </section>
       ) : null}
 
       {!review && <details className="rounded-xl border border-zinc-200 bg-white p-4" open={flow === "purchase" ? true : undefined}>
         <summary className="cursor-pointer text-sm font-semibold">Compare another offer</summary>
-        <div className="mt-4"><OfferComparisonViews key={dealNumber}
+        <div className="mt-4"><OfferComparisonViews key={dealNumber} ref={offers}
           allowTiming={flow === "purchase" && fields.borrowingRehabFunds === "yes"}
           dealKey={JSON.stringify([fields.purchasePrice, fields.collateralPropertyAddress])}
         /></div>
