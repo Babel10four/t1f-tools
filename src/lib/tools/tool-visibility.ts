@@ -26,28 +26,27 @@ const RAIL_EXCLUDED_HREFS = new Set<string>();
  */
 export const TOOL_HREF_AUDIENCES: Record<string, readonly ("user" | "admin")[]> = {
   [TOOL_HUB.href]: ["user", "admin"],
-  /** Temporarily hidden for everyone; preserve the calculator for re-enabling. */
+  /** Unlisted in both workspaces. This does not disable routes or pricing logic. */
   "/tools/loan-calculator": [],
+  "/tools/pricing-calculator": [],
+  "/tools/deal-analyzer": [],
+  "/tools/property-intel": [],
   /** Internal tool — hidden for standard users. */
   "/tools/loan-structuring-assistant": ["admin"],
   "/tools/term-sheet": ["user", "admin"],
   [NO_DEAL_YET_TOOL.href]: ["user", "admin"],
   [BORROWER_SUBMISSION_TOOL.href]: ["user", "admin"],
   "/tools/cash-to-close-estimator": ["admin"],
-  /** Launch: hide from user until re-enabled (see product / rail red-box scope). */
-  "/tools/pricing-calculator": ["admin"],
   "/tools/pricing-comparator": ["admin"],
   "/tools/disclosure-builder": ["admin"],
   "/tools/credit-copilot": ["user", "admin"],
   "/tools/reviews": ["user", "admin"],
   "/tools/kpi-command": ["user", "admin"],
   "/tools/email-templates": ["user", "admin"],
-  "/tools/deal-analyzer": ["admin"],
   "/tools/market-analyzer": ["admin"],
   "/tools/prospect-researcher": ["admin"],
   "/tools/borrower-intel": ["admin"],
   "/tools/gis": ["user", "admin"],
-  "/tools/property-intel": ["user", "admin"],
   "/tools/voice-agent": ["admin"],
 };
 

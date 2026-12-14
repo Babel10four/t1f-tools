@@ -41,9 +41,9 @@ export const WORKFLOWS: Workflow[] = [
   {
     id: "research-deal",
     title: "Research a deal",
-    description: "Gather property context before quoting.",
+    description: "Check the lending market before quoting.",
     steps: [
-      { href: "/tools/property-intel", label: "Property Intel" },
+      { href: "/tools/gis", label: "T1F GIS" },
       { href: "/tools/term-sheet", label: "Deal Sheet Builder" },
     ],
   },

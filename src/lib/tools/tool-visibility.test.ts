@@ -24,7 +24,6 @@ const USER_NAV_HREFS = new Set([
   "/tools/kpi-command",
   "/tools/credit-copilot",
   "/tools/gis",
-  "/tools/property-intel",
   "/tools/email-templates",
 ]);
 
@@ -37,17 +36,21 @@ const USER_RAIL_HREFS = new Set([
   "/tools/kpi-command",
   "/tools/credit-copilot",
   "/tools/gis",
-  "/tools/property-intel",
   "/tools/email-templates",
 ]);
 
-const USER_HIDDEN_HREFS = new Set([
+const UNLISTED = new Set([
   "/tools/loan-calculator",
-  "/tools/loan-structuring-assistant",
   "/tools/pricing-calculator",
+  "/tools/deal-analyzer",
+  "/tools/property-intel",
+]);
+
+const USER_HIDDEN_HREFS = new Set([
+  ...UNLISTED,
+  "/tools/loan-structuring-assistant",
   "/tools/pricing-comparator",
   "/tools/disclosure-builder",
-  "/tools/deal-analyzer",
   "/tools/borrower-intel",
 ]);
 
@@ -76,10 +79,7 @@ describe("tool-visibility (launch restriction)", () => {
   it("user hub model shows shipped rep tools and hides advanced tools", () => {
     const hub = filterHubPageModel("user");
     expect(hub.performanceTools.map((t) => t.href)).toEqual(["/tools/reviews", "/tools/kpi-command"]);
-    expect(hub.liveIntelTools.map((t) => t.href)).toEqual([
-      "/tools/gis",
-      "/tools/property-intel",
-    ]);
+    expect(hub.liveIntelTools.map((t) => t.href)).toEqual(["/tools/gis"]);
     expect(hub.resourcesTools.map((t) => t.href)).toEqual([
       "/tools/no-deal-yet",
       "/tools/borrower-submission",
@@ -100,26 +100,31 @@ describe("tool-visibility (launch restriction)", () => {
     }
   });
 
-  it("admin rail and nav hide the calculator but retain other tools", () => {
+  it("admin rail and nav omit unlisted tools and empty sections", () => {
     expect(filterToolRailItems("admin").map((i) => i.href)).toEqual(
-      TOOL_RAIL_ITEMS.filter((i) => i.href !== "/tools/loan-calculator").map((i) => i.href),
+      TOOL_RAIL_ITEMS.filter((i) => !UNLISTED.has(i.href)).map((i) => i.href),
     );
     expect(filterNavSections("admin")).toEqual(
       TOOLS_NAV_SECTIONS.map((section) => ({
         ...section,
-        links: section.links.filter((link) => link.href !== "/tools/loan-calculator"),
-      })),
+        links: section.links.filter((link) => !UNLISTED.has(link.href)),
+      })).filter((section) => section.links.length > 0),
     );
   });
 
-  it("admin hub model hides the calculator and retains intel and advanced tools", () => {
+  it("admin hub retains GIS, structuring and cash to close without the internal tools section", () => {
     const hub = filterHubPageModel("admin");
     expect(hub.performanceTools.map((t) => t.href)).toEqual(["/tools/reviews", "/tools/kpi-command"]);
-    expect(hub.advancedTools.length).toBeGreaterThan(0);
-    expect(hub.executionSequence).toHaveLength(4);
-    expect(hub.executionSequence.map((x) => x.tool.href)).not.toContain("/tools/loan-calculator");
-    expect(hrefVisibleToRole("/tools/loan-calculator", "user")).toBe(false);
-    expect(hrefVisibleToRole("/tools/loan-calculator", "admin")).toBe(false);
+    expect(hub.advancedTools).toHaveLength(0);
+    expect(hub.liveIntelTools.map((t) => t.href)).toEqual(["/tools/gis"]);
+    expect(hub.executionSequence.map((x) => x.tool.href)).toEqual([
+      "/tools/loan-structuring-assistant",
+      "/tools/term-sheet",
+      "/tools/cash-to-close-estimator",
+    ]);
+    for (const href of UNLISTED) {
+      expect(toolAudiencesForHref(href)).toEqual([]);
+    }
   });
 
   it("toolAudiencesForHref returns admin-only for unknown hrefs", () => {
