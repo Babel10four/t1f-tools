@@ -18,6 +18,7 @@ import {
 const USER_NAV_HREFS = new Set([
   "/tools",
   "/tools/term-sheet",
+  "/tools/no-deal-yet",
   "/tools/reviews",
   "/tools/kpi-command",
   "/tools/credit-copilot",
@@ -30,6 +31,7 @@ const USER_NAV_HREFS = new Set([
 const USER_RAIL_HREFS = new Set([
   "/tools",
   "/tools/term-sheet",
+  "/tools/no-deal-yet",
   "/tools/reviews",
   "/tools/kpi-command",
   "/tools/credit-copilot",
@@ -78,6 +80,7 @@ describe("tool-visibility (launch restriction)", () => {
       "/tools/property-intel",
     ]);
     expect(hub.resourcesTools.map((t) => t.href)).toEqual([
+      "/tools/no-deal-yet",
       "/tools/email-templates",
     ]);
     expect(hub.advancedTools).toHaveLength(0);

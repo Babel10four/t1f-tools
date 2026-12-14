@@ -242,6 +242,63 @@ function SalesEngagement({ sales }: { sales: DashboardKpis["sales"] }) {
   );
 }
 
+function BorrowerConversion({ conversion }: { conversion: DashboardKpis["conversion"] }) {
+  const copies = {
+    "Borrower emails": conversion.emails,
+    "CRM notes": conversion.notes,
+    "Follow-up tasks": conversion.tasks,
+    "Internal requests": conversion.requests,
+  };
+  return (
+    <section aria-labelledby="borrower-conversion">
+      <h2 id="borrower-conversion" className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+        Borrower Conversion
+      </h2>
+      <p className="mb-3 mt-1 text-xs text-zinc-600 dark:text-zinc-300">
+        Rep activity in No Deal Yet and Smart Next Steps. Counts include repeat actions, not admin tests.
+        They don’t measure unique borrowers, emails sent, tasks created or applications submitted.
+      </p>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <KpiCard label="No Deal Yet uses" value={conversion.uses} hint="First topic selected in each conversation." />
+        <KpiCard label="Dated follow-ups prepared" value={conversion.prepared} hint="Drafts prepared with a follow-up date." />
+        <KpiCard label="Application invitations copied" value={conversion.invitations} hint="Borrower email copies for Ready to apply." />
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/40">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Most selected topics
+          </h3>
+          {conversion.topics.length === 0 ? (
+            <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">No topics selected.</p>
+          ) : (
+            <ol className="mt-2 space-y-1 text-sm">
+              {conversion.topics.map(({ label, selections }) => (
+                <li className="flex justify-between gap-2" key={label}>
+                  <span>{label}</span>
+                  <span className="font-medium tabular-nums">{selections}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/40">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Smart Next Steps copies
+          </h3>
+          <dl className="mt-2 space-y-1 text-sm">
+            {Object.entries(copies).map(([label, count]) => (
+              <div key={label} className="flex justify-between gap-2">
+                <dt>{label}</dt>
+                <dd className="font-medium tabular-nums">{count}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function AdminDashboardView({ kpis }: Props) {
   const { totals, dbAvailable } = kpis;
   if (!dbAvailable) {
@@ -327,13 +384,14 @@ export function AdminDashboardView({ kpis }: Props) {
       </section>
 
       <SalesEngagement sales={kpis.sales} />
+      <BorrowerConversion conversion={kpis.conversion} />
 
       <section className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/40">
         <h2 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
           Utilization charts
         </h2>
         <p className="mb-4 mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Sales engagement events are reported separately above and excluded from these charts and the activity log.
+          Sales Tool Engagement and Borrower Conversion events are excluded from these charts and the activity log.
           The bar chart totals other events; the stacked chart
           shows the dominant <code className="font-mono text-[11px]">event_type</code>{" "}
           values per UTC day.

@@ -13,6 +13,7 @@ import {
 } from "@/lib/tools/tool-visibility";
 import {
   CREDIT_COPILOT_TOOL,
+  NO_DEAL_YET_TOOL,
   type LiveToolDef,
 } from "./tools-registry";
 
@@ -36,6 +37,8 @@ export default async function ToolsHubPage() {
     CREDIT_COPILOT_TOOL,
   ].filter((tool): tool is LiveToolDef => Boolean(tool));
   const primaryHrefs = new Set(primaryTools.map((tool) => tool.href));
+  const noDealYet = hub.resourcesTools.find((tool) => tool.href === NO_DEAL_YET_TOOL.href);
+  if (noDealYet) primaryHrefs.add(noDealYet.href);
   const secondaryTools = [
     ...hub.performanceTools,
     ...executionTools,
@@ -75,9 +78,18 @@ export default async function ToolsHubPage() {
             >
               Open {primaryLabel}
             </Link>
+            {noDealYet && (
+              <Link
+                href={noDealYet.href}
+                title={noDealYet.description}
+                className="inline-flex items-center justify-center rounded-xl border border-white/30 bg-white/12 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
+              >
+                {noDealYet.label}
+              </Link>
+            )}
             <Link
               href="/tools/reviews"
-              className="inline-flex items-center justify-center rounded-xl border border-white/20 bg-white/8 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/14"
+              className="px-2 py-2.5 text-sm font-semibold text-emerald-50 underline-offset-4 hover:underline"
             >
               View monthly reviews
             </Link>

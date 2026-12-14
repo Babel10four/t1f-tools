@@ -10,7 +10,9 @@ vi.mock("next/navigation", () => ({
 import { AdminShell } from "./admin-shell";
 import { ADMIN_PRIMARY_NAV } from "./admin-nav";
 import type { DashboardKpis } from "@/lib/analytics/dashboard";
+import { summarizeConversion } from "@/lib/analytics/conversion-summary";
 import { summarizeSales } from "@/lib/analytics/sales-summary";
+import { TOPICS } from "@/lib/tools/no-deal";
 import { AdminDashboardView } from "./dashboard/dashboard-view";
 import { DocumentsManager } from "./documents/documents-manager";
 import { RulesManager } from "./rules/rules-manager";
@@ -82,6 +84,7 @@ const MOCK_KPIS: DashboardKpis = {
   windowDays: 7,
   dbAvailable: true,
   sales: summarizeSales([]),
+  conversion: summarizeConversion([]),
   totals: {
     loanStructuringAssistantRuns: 3,
     dealAnalyzerRuns: 1,
@@ -136,6 +139,36 @@ describe("admin placeholder pages", () => {
     expect(screen.getByText("Sales Tool Engagement")).toBeInTheDocument();
     expect(screen.getByText("No objections selected.")).toBeInTheDocument();
     expect(screen.getByText("No follow-up messages copied.")).toBeInTheDocument();
+    expect(screen.getByText("No topics selected.")).toBeInTheDocument();
+  });
+
+  it("ranks all topic selections but counts one use per conversation and only Ready to apply emails as invitations", () => {
+    const conversion = summarizeConversion([
+      { eventType: "no_deal_topic_selected", topic: "lender", first: true, count: 1 },
+      { eventType: "no_deal_topic_selected", topic: "proof", first: true, count: 1 },
+      { eventType: "no_deal_topic_selected", topic: "proof", first: false, count: 2 },
+      { eventType: "no_deal_follow_up_prepared", outcome: "ready", count: 4 },
+      { eventType: "no_deal_email_copied", outcome: "ready", count: 2 },
+      { eventType: "no_deal_email_copied", outcome: "proof", count: 3 },
+      { eventType: "no_deal_crm_note_copied", outcome: "ready", count: 1 },
+      { eventType: "no_deal_task_copied", outcome: "later", count: 2 },
+      { eventType: "no_deal_internal_request_copied", outcome: "proof", count: 3 },
+      { eventType: "no_deal_topic_selected", topic: "untrusted", first: true, count: 5 },
+      { eventType: "no_deal_email_copied", outcome: "untrusted", count: 5 },
+      { eventType: "term_sheet_crm_note_copied", outcome: "ready", count: 5 },
+    ]);
+    render(<AdminDashboardView kpis={{ ...MOCK_KPIS, conversion }} />);
+    const panel = screen.getByRole("region", { name: "Borrower Conversion" });
+    expect(panel).toHaveTextContent("No Deal Yet uses2");
+    expect(panel).toHaveTextContent(TOPICS.proof + "3" + TOPICS.lender + "1");
+    expect(panel).toHaveTextContent("Dated follow-ups prepared4");
+    expect(panel).toHaveTextContent("Application invitations copied2");
+    expect(panel).toHaveTextContent("Borrower emails5");
+    expect(panel).toHaveTextContent("CRM notes1");
+    expect(panel).toHaveTextContent("Follow-up tasks2");
+    expect(panel).toHaveTextContent("Internal requests3");
+    expect(panel).not.toHaveTextContent(/no_deal_|untrusted/);
+    expect(screen.getByRole("region", { name: "Sales Tool Engagement" })).toHaveTextContent("CRM notes copied0");
   });
 
   it("distinguishes message copies from quote follow-through and keeps the new metrics aggregate", () => {

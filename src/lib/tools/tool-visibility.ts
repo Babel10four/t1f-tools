@@ -5,6 +5,7 @@ import {
   EXECUTION_LAYER_SEQUENCE,
   LIVE_INTEL_TOOLS,
   LIVE_TOOLS,
+  NO_DEAL_YET_TOOL,
   REP_PERFORMANCE_TOOLS,
   RESOURCES_TOOLS,
   TOOL_HUB,
@@ -29,6 +30,7 @@ export const TOOL_HREF_AUDIENCES: Record<string, readonly ("user" | "admin")[]> 
   /** Internal tool — hidden for standard users. */
   "/tools/loan-structuring-assistant": ["admin"],
   "/tools/term-sheet": ["user", "admin"],
+  [NO_DEAL_YET_TOOL.href]: ["user", "admin"],
   "/tools/cash-to-close-estimator": ["admin"],
   /** Launch: hide from user until re-enabled (see product / rail red-box scope). */
   "/tools/pricing-calculator": ["admin"],
@@ -126,7 +128,7 @@ export function primaryCtaLabelForRole(_role: AuthRole): string {
 /** Hero paragraph under the hub title — user copy omits JSON harness and admin-only tools. */
 export function hubHeroDescriptionForRole(role: AuthRole): string {
   if (role === "user") {
-    return "Build lender-ready terms, review monthly performance, research properties, and answer policy questions from one focused workspace.";
+    return "Build a term sheet for a property. If your borrower is still looking, use No Deal Yet for talking points and a follow-up.";
   }
   return "Use the same rep workspace, with additional internal tools and reporting available when you need them.";
 }

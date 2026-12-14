@@ -127,7 +127,13 @@ export const CREDIT_COPILOT_TOOL: LiveToolDef = {
   ctaLabel: "Open",
 };
 
-/** Resources layer — static rep content (email templates). */
+export const NO_DEAL_YET_TOOL: LiveToolDef = {
+  href: "/tools/no-deal-yet",
+  label: "No Deal Yet",
+  description: "Handle objections and prepare a follow-up before there’s a property to quote.",
+  ctaLabel: "Open",
+};
+
 export const EMAIL_TEMPLATES_TOOL: LiveToolDef = {
   href: "/tools/email-templates",
   label: "Email Templates",
@@ -136,7 +142,7 @@ export const EMAIL_TEMPLATES_TOOL: LiveToolDef = {
   ctaLabel: "Open",
 };
 
-export const RESOURCES_TOOLS: LiveToolDef[] = [EMAIL_TEMPLATES_TOOL];
+export const RESOURCES_TOOLS: LiveToolDef[] = [NO_DEAL_YET_TOOL, EMAIL_TEMPLATES_TOOL];
 
 /** Shipped deal tools only. Unfinished placeholders stay out of the rep workspace. */
 export const EXECUTION_LAYER_SEQUENCE: Array<{
