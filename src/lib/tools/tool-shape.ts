@@ -31,6 +31,7 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
   "/tools/loan-calculator": "ready",
   "/tools/loan-structuring-assistant": "ready",
   "/tools/term-sheet": "ready",
+  "/tools/no-deal-yet": "ready",
   "/tools/cash-to-close-estimator": "ready",
   "/tools/pricing-calculator": "ready",
   "/tools/credit-copilot": "ready",
@@ -101,6 +102,15 @@ export const TOOL_SHAPES: Record<string, ToolShape> = {
       { href: "/tools/cash-to-close-estimator", label: "Cash to Close Calculator" },
       { href: "/tools/email-templates", label: "Email Templates" },
       { href: "/tools/credit-copilot", label: "Credit Copilot" },
+    ],
+  },
+  "/tools/no-deal-yet": {
+    goal: "Handle objections and prepare a follow-up before there’s a property to quote.",
+    inputs: ["What the borrower said", "Call outcome and follow-up date"],
+    output: "Talking points, an editable email, a HubSpot note and a dated task to copy.",
+    next: [
+      { href: "/tools/term-sheet", label: "Deal Sheet Builder" },
+      { href: "/tools/email-templates", label: "Email Templates" },
     ],
   },
   "/tools/cash-to-close-estimator": {

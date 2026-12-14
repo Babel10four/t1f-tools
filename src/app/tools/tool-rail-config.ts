@@ -1,5 +1,5 @@
 import type { RailIconId } from "./tool-rail-icons";
-import { KPI_COMMAND_TOOL } from "./tools-registry";
+import { KPI_COMMAND_TOOL, NO_DEAL_YET_TOOL } from "./tools-registry";
 
 export type ToolRailItem = {
   href: string;
@@ -39,6 +39,12 @@ export const TOOL_RAIL_ITEMS: ToolRailItem[] = [
     shortLabel: "Deal Sheet",
     title: "Deal Sheet Builder",
     icon: "file",
+  },
+  {
+    href: NO_DEAL_YET_TOOL.href,
+    shortLabel: NO_DEAL_YET_TOOL.label,
+    title: NO_DEAL_YET_TOOL.description,
+    icon: "conversation",
   },
   {
     href: "/tools/reviews",

@@ -1,7 +1,8 @@
 import { and, count, desc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { documents, platformEvents, ruleSets } from "@/db/schema";
-import { SALES_EVENT_TYPES, type AnalyticsStatus } from "./constants";
+import { CONVERSION_EVENT_TYPES, CONVERSION_TOOL_KEY, SALES_EVENT_TYPES, type AnalyticsStatus } from "./constants";
+import { summarizeConversion } from "./conversion-summary";
 import { ANALYZE_TOOL_KEYS } from "./kpi-semantics";
 import { summarizeSales } from "./sales-summary";
 
@@ -29,6 +30,7 @@ export type DashboardKpis = {
   windowDays: number;
   dbAvailable: boolean;
   sales: ReturnType<typeof summarizeSales>;
+  conversion: ReturnType<typeof summarizeConversion>;
   totals: {
     /** `deal_analyze_run` + tool_key = loan_structuring_assistant */
     loanStructuringAssistantRuns: number;
@@ -232,17 +234,26 @@ export async function getDashboardKpis(
       );
     const errorsInWindow = Number(errRow?.c ?? 0);
 
-    // Keep coaching clicks and post-quote events out of general usage charts
+    // Keep engagement events out of general usage charts
     // and the per-event log. Only grouped rep workspace counts reach the page.
     const salesTypes = Object.values(SALES_EVENT_TYPES);
+    const conversionTypes = Object.values(CONVERSION_EVENT_TYPES);
     const generalWindow = and(
       gte(platformEvents.createdAt, since),
-      notInArray(platformEvents.eventType, salesTypes),
+      notInArray(platformEvents.eventType, [...salesTypes, ...conversionTypes]),
+    );
+    const repWindow = and(
+      gte(platformEvents.createdAt, since),
+      eq(platformEvents.role, "user"),
+      eq(platformEvents.status, "success"),
     );
     const concern = sql<string | null>`${platformEvents.metadata}->>'concern'`;
     const objective = sql<string | null>`${platformEvents.metadata}->>'objective'`;
     const firstForQuote = sql<boolean | null>`${platformEvents.metadata}->'firstForQuote' = 'true'::jsonb`;
-    const [windowRows, salesRows] = await Promise.all([
+    const topic = sql<string | null>`${platformEvents.metadata}->>'topic'`;
+    const first = sql<boolean | null>`${platformEvents.metadata}->'first' = 'true'::jsonb`;
+    const outcome = sql<string | null>`${platformEvents.metadata}->>'outcome'`;
+    const [windowRows, salesRows, conversionRows] = await Promise.all([
       db.select({
         createdAt: platformEvents.createdAt,
         eventType: platformEvents.eventType,
@@ -251,13 +262,19 @@ export async function getDashboardKpis(
       db.select({ eventType: platformEvents.eventType, concern, objective, firstForQuote, count: count() })
         .from(platformEvents)
         .where(and(
-          gte(platformEvents.createdAt, since),
+          repWindow,
           inArray(platformEvents.eventType, salesTypes),
           eq(platformEvents.toolKey, ANALYZE_TOOL_KEYS.termSheetPreview),
-          eq(platformEvents.role, "user"),
-          eq(platformEvents.status, "success"),
         ))
         .groupBy(platformEvents.eventType, concern, objective, firstForQuote),
+      db.select({ eventType: platformEvents.eventType, topic, first, outcome, count: count() })
+        .from(platformEvents)
+        .where(and(
+          repWindow,
+          inArray(platformEvents.eventType, conversionTypes),
+          eq(platformEvents.toolKey, CONVERSION_TOOL_KEY),
+        ))
+        .groupBy(platformEvents.eventType, topic, first, outcome),
     ]);
 
     const byDay = new Map<string, number>();
@@ -446,6 +463,7 @@ export async function getDashboardKpis(
       windowDays,
       dbAvailable: true,
       sales: summarizeSales(salesRows),
+      conversion: summarizeConversion(conversionRows),
       totals: {
         loanStructuringAssistantRuns: await tallyTypedToolLegacy(
           "deal_analyze_run",
@@ -500,6 +518,7 @@ export async function getDashboardKpis(
       windowDays,
       dbAvailable: false,
       sales: summarizeSales([]),
+      conversion: summarizeConversion([]),
       totals: { ...emptyTotals },
       errorsInWindow: 0,
       toolUsageByDay: [],

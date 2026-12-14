@@ -226,6 +226,7 @@ export type RailIconId =
   | "hub"
   | "layers"
   | "file"
+  | "conversation"
   | "cash"
   | "calendar"
   | "chart"
@@ -248,6 +249,18 @@ export function ToolRailIcon({ id }: { id: RailIconId }) {
       return <IconLayers />;
     case "file":
       return <IconFile />;
+    case "conversation":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={iconClass} aria-hidden>
+          <path
+            d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-6 4V7a3 3 0 0 1 3-3ZM8 9h8m-8 4h5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
     case "cash":
       return <IconCash />;
     case "calendar":

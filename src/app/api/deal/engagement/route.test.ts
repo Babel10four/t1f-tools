@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authCookieName, signSessionToken } from "@/lib/auth/session-token";
+import { trackConversion, type ConversionEvent } from "@/lib/analytics/borrower-conversion";
 import { trackFollowUp, trackSalesEvent } from "@/lib/analytics/sales-engagement";
 import { POST } from "./route";
 
@@ -26,6 +27,71 @@ function post(payload: unknown, headers?: Record<string, string>) {
     body: typeof payload === "string" ? payload : JSON.stringify(payload),
   }));
 }
+
+describe("No Deal Yet engagement", () => {
+  it("sends only choices and a first-topic flag, using a separate key from term sheets", async () => {
+    const transport = vi.fn().mockResolvedValue(new Response());
+    vi.stubGlobal("fetch", transport);
+    const events: ConversionEvent[] = [
+      { event: "topic", topic: "noDeal", first: true },
+      { event: "topic", topic: "later", first: false },
+      { event: "prepared", outcome: "pending" },
+      { event: "email", outcome: "ready" },
+      { event: "note", outcome: "approved" },
+      { event: "task", outcome: "later" },
+      { event: "request", outcome: "proof" },
+    ];
+    for (const event of events) trackConversion(event);
+    expect(transport).toHaveBeenCalledTimes(events.length);
+    for (const [url, init] of transport.mock.calls) {
+      expect(url).toBe("/api/deal/engagement");
+      expect((await post(init.body)).status).toBe(204);
+    }
+    expect(save.mock.calls.map(([row]) => [row.eventType, row.metadata])).toEqual([
+      ["no_deal_topic_selected", { topic: "noDeal", first: true }],
+      ["no_deal_topic_selected", { topic: "later", first: false }],
+      ["no_deal_follow_up_prepared", { outcome: "pending" }],
+      ["no_deal_email_copied", { outcome: "ready" }],
+      ["no_deal_crm_note_copied", { outcome: "approved" }],
+      ["no_deal_task_copied", { outcome: "later" }],
+      ["no_deal_internal_request_copied", { outcome: "proof" }],
+    ]);
+    for (const [row] of save.mock.calls) {
+      expect(row).toMatchObject({ toolKey: "no_deal", role: "user", sessionId: "sample-session", status: "success" });
+    }
+  });
+
+  it("rejects borrower details, extra fields and invalid combinations before sending and on receipt", async () => {
+    const transport = vi.fn();
+    vi.stubGlobal("fetch", transport);
+    for (const invalid of [
+      { event: "topic", topic: "noDeal" }, { event: "topic", topic: "proof", first: "true" },
+      { event: "topic", topic: "constructor", first: true }, { event: "email", outcome: "toString" },
+      { event: "topic", topic: "info", first: false, name: "Sample" },
+      { event: "prepared", outcome: "later", date: "2027-01-15" },
+      { event: "email", outcome: "ready", text: "Sample" }, { event: "request", outcome: "pending" },
+      { event: "task", outcome: "noDeal", role: "admin" }, { event: "note", outcome: "other" },
+    ]) {
+      trackConversion(invalid as ConversionEvent);
+      expect((await post(invalid)).status).toBe(400);
+    }
+    expect(transport).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("excludes admins and unauthenticated requests and does not block reps if tracking fails", async () => {
+    const sample = { event: "prepared", outcome: "ready" } as const;
+    expect((await post(sample, { cookie: "" })).status).toBe(401);
+    expect((await post(sample, { "content-length": "257" })).status).toBe(413);
+    const admin = authCookieName() + "=" + await signSessionToken("admin", "admin-test");
+    expect((await post(sample, { cookie: admin })).status).toBe(204);
+    expect(save).not.toHaveBeenCalled();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    expect(trackConversion(sample)).toBeUndefined();
+    save.mockRejectedValue(new Error("offline"));
+    expect((await post(sample)).status).toBe(204);
+  });
+});
 
 describe("Term Sheet engagement", () => {
   it("accepts only valid rep sessions; admin activity is ignored", async () => {

@@ -1,4 +1,5 @@
 import { SALES_EVENT_TYPES } from "./constants";
+import { postEngagement } from "./post-engagement";
 
 export { SALES_ALTERNATIVE_TOOL_KEY } from "./constants";
 
@@ -60,15 +61,5 @@ export function trackFollowUp(objective: FollowUpType, firstForQuote: boolean): 
 }
 
 function send(data: unknown): void {
-  if (!isSalesInteraction(data)) return;
-  try {
-    void fetch("/api/deal/engagement", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-      keepalive: true,
-    }).catch(() => {});
-  } catch {
-    // Best effort: navigation, quoting, and exports never wait on telemetry.
-  }
+  if (isSalesInteraction(data)) postEngagement(data);
 }
