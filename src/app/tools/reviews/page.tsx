@@ -1,155 +1,104 @@
 import type { Metadata } from "next";
-import { Badge } from "@/components/ui/badge";
-import { buttonClassName } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { getSessionPayload } from "@/lib/auth/session-server";
-
-const REP_REVIEWS_URL =
-  "https://ae-deep-dives.barrett248037.chatgpt.site";
-const MANAGER_OVERVIEW_URL =
-  "https://ae-deep-dives-manager.barrett248037.chatgpt.site";
+import Link from "next/link";
+import { renderReport } from "./document";
+import { loadLibrary, type ReviewQuery } from "./library";
+import { PrintReview } from "./print-review";
+import "./reviews.css";
 
 export const metadata: Metadata = {
   title: "Rep Reviews",
-  description:
-    "Monthly coaching and performance reviews for Tier One Funding account executives.",
+  robots: { index: false, follow: false },
 };
 
-const REVIEW_CONTENT = [
-  {
-    label: "Performance readout",
-    description:
-      "A clear view of the month’s results, momentum, and the numbers that matter most.",
-  },
-  {
-    label: "Coaching focus",
-    description:
-      "Specific behaviors and opportunities to carry into the next one-on-one.",
-  },
-  {
-    label: "Next-month priorities",
-    description:
-      "A short set of practical actions that connect the review to the work ahead.",
-  },
-] as const;
+const monthFormat = new Intl.DateTimeFormat("en-US", {
+  month: "long", year: "numeric", timeZone: "UTC",
+});
 
-export default async function RepReviewsPage() {
-  const session = await getSessionPayload();
-  const role = session?.role ?? "user";
+function monthTitle(month: string) {
+  return monthFormat.format(new Date(month + "-01T00:00:00Z"));
+}
 
+function href(month: string, view?: string | null) {
+  return "/tools/reviews?month=" + month + (view ? "&view=" + encodeURIComponent(view) : "");
+}
+
+export default async function RepReviewsPage({ searchParams }: { searchParams: Promise<ReviewQuery> }) {
+  const library = await loadLibrary(await searchParams);
+  if (!library) {
+    return (
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-chrome)] p-6">
+        <h1 className="text-xl font-semibold">Rep Monthly Reviews</h1>
+        <p className="mt-2">Reviews are unavailable in this workspace. Try again later on T1F.tools.</p>
+      </section>
+    );
+  }
+  const { current, months, view, selected, roster } = library;
+  const isManager = view === "manager";
+  const Heading = selected ? "p" : "h1";
   return (
-    <div className="flex flex-col gap-7">
-      <header className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-chrome)] p-6 shadow-sm sm:p-8">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--brand)]">
-            Rep performance
+    <div className="review-library">
+      <div className="mb-5 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <Heading className="text-2xl font-semibold tracking-tight">Rep Monthly Reviews</Heading>
+          <nav aria-label="Review month" className="review-months">
+            {months.map(month => (
+              <Link prefetch={false} key={month} href={href(month, view)}
+                aria-current={current === month ? "true" : undefined}>
+                {monthTitle(month)}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)]">
+          <nav className="review-views" aria-label="Review view">
+            <Link prefetch={false} href={href(current)} aria-current={!isManager ? "page" : undefined}>
+              Rep reviews
+            </Link>
+            <Link prefetch={false} href={href(current, "manager")} aria-current={isManager ? "page" : undefined}>
+              Manager overview
+            </Link>
+          </nav>
+          {selected && <div className="pb-2"><PrintReview /></div>}
+        </div>
+      </div>
+
+      {selected ? (
+        <>
+          {!isManager && (
+            <nav aria-label="Switch rep" className="review-people mb-5 print:hidden">
+              {roster.map(({ slug, label }) => (
+                <Link prefetch={false} key={slug} href={href(current, slug)}
+                  aria-current={slug === view ? "page" : undefined}>{label}</Link>
+              ))}
+            </nav>
+          )}
+          <article className="monthly-report" aria-label={selected.label + " · " + monthTitle(current)}>
+            {renderReport(selected.content)}
+          </article>
+        </>
+      ) : !months.includes(current) ? (
+        <p>No reviews are available for this month. <Link className="underline" href="/tools/reviews">Open the latest month</Link></p>
+      ) : (
+        <>
+          {view && <p role="status" className="mb-4">That review isn’t available for {monthTitle(current)}. Choose a review below.</p>}
+          <h2 className="text-xl font-semibold tracking-tight">{monthTitle(current)}</h2>
+          <p className="mt-1 mb-5 text-sm text-[var(--text-muted)]">
+            Choose a rep to see their results, coaching focus and next steps.
           </p>
-          <Badge tone="ready">Ready</Badge>
-        </div>
-        <h1 className="mt-3 text-3xl font-semibold tracking-[-0.035em] text-[var(--text-primary)]">
-          Rep Monthly Reviews
-        </h1>
-        <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-muted)]">
-          Open the current coaching and performance library, choose a rep or
-          reporting month, and walk into the next one-on-one with a focused plan.
-        </p>
-      </header>
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        <Card className="relative overflow-hidden border-t-4 border-t-[var(--brand)] p-6 sm:p-7">
-          <div
-            aria-hidden
-            className="absolute -right-10 -top-12 size-32 rounded-full bg-[var(--brand-muted)]"
-          />
-          <div className="relative">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-              Review library
-            </p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Account Executive Deep Dives
-            </h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--text-muted)]">
-              Monthly coaching and performance briefs for the sales team,
-              organized for quick review before a one-on-one.
-            </p>
-            <a
-              href={REP_REVIEWS_URL}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonClassName("primary", "md", "mt-6 w-fit")}
-            >
-              Open monthly reviews
-              <span aria-hidden>↗</span>
-            </a>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {roster.map(({ slug, label }) => (
+              <Link key={slug} prefetch={false} href={href(current, slug)}
+                className="group flex items-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-chrome)] p-5 shadow-sm transition-colors hover:border-[var(--brand)]">
+                <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-[var(--brand-muted)] text-lg font-semibold text-[var(--brand)]">
+                  {label[0]}
+                </span>
+                <span className="font-semibold">{label}</span>
+                <span aria-hidden="true" className="ml-auto text-xl text-[var(--brand)]">→</span>
+              </Link>
+            ))}
           </div>
-        </Card>
-
-        {role === "admin" ? (
-          <Card className="border-t-4 border-t-amber-400 p-6 sm:p-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-              Manager view
-            </p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Team Overview
-            </h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--text-muted)]">
-              Compare every rep across the same development funnel and spot the
-              coaching themes that need attention across the team.
-            </p>
-            <a
-              href={MANAGER_OVERVIEW_URL}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonClassName("secondary", "md", "mt-6 w-fit")}
-            >
-              Open manager overview
-              <span aria-hidden>↗</span>
-            </a>
-          </Card>
-        ) : (
-          <Card className="bg-[var(--surface-soft)] p-6 shadow-none sm:p-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--brand)]">
-              Review rhythm
-            </p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Turn the review into a working plan
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
-              Use the monthly brief to set one coaching focus, one measurable
-              priority, and the next checkpoint.
-            </p>
-          </Card>
-        )}
-      </section>
-
-      <section>
-        <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
-          What you’ll find in each review
-        </h2>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          {REVIEW_CONTENT.map((item, index) => (
-            <div
-              key={item.label}
-              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-chrome)] p-5"
-            >
-              <span className="grid size-7 place-items-center rounded-lg bg-[var(--brand-muted)] text-xs font-bold text-[var(--brand)]">
-                {index + 1}
-              </span>
-              <h3 className="mt-4 text-sm font-semibold text-[var(--text-primary)]">
-                {item.label}
-              </h3>
-              <p className="mt-1.5 text-sm leading-6 text-[var(--text-muted)]">
-                {item.description}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <p className="text-xs leading-5 text-[var(--text-muted)]">
-        Reviews continue to be maintained in the existing Deep Dives workspace;
-        this page gives them a permanent home inside T1F Tools.
-      </p>
+        </>
+      )}
     </div>
   );
 }

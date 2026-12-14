@@ -1,0 +1,114 @@
+.review-months, .review-views, .review-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.review-months a, .review-people a {
+  padding: .55rem .75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: .7rem;
+  background: var(--surface-chrome);
+}
+.review-months a:hover, .review-people a:hover { border-color: var(--brand); }
+.review-months a[aria-current], .review-people a[aria-current] {
+  background: var(--brand-deep);
+  border-color: var(--brand-deep);
+  color: white;
+}
+.review-views { gap: 1.4rem; font-size: 1rem; }
+.review-views a { padding: .7rem 0; border-bottom: 3px solid transparent; }
+.review-views a:hover, .review-views a[aria-current] { color: var(--brand); border-color: currentColor; }
+
+.monthly-report {
+  color: var(--text-primary);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.monthly-report header { margin-bottom: 1.4rem; }
+.monthly-report .eyebrow {
+  color: var(--brand);
+  font-size: .76rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.monthly-report h1, .monthly-report h2, .monthly-report h3 {
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  margin-bottom: .75rem;
+}
+.monthly-report h1 { font-size: clamp(1.5rem, 3.5cqi, 2.25rem); margin-top: .5rem; text-wrap: balance; }
+.monthly-report h2 { font-size: 1.28rem; }
+.monthly-report h3 { font-size: 1.05rem; margin-top: 1.15rem; }
+.monthly-report p { margin: .45rem 0 .85rem; }
+.monthly-report small, .monthly-report .note, .monthly-report .subtle { color: var(--text-muted); }
+.monthly-report .note { font-size: .86rem; }
+.monthly-report .pill {
+  display: inline-block;
+  background: var(--surface-soft);
+  border: 1px solid var(--border-subtle);
+  font-size: .8rem;
+  font-weight: 600;
+  padding: .22rem .65rem;
+  border-radius: 1rem;
+  margin: .3rem .4rem 0 0;
+}
+.monthly-report .grid, .monthly-report .two {
+  display: grid;
+  gap: 0 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.monthly-report .two { grid-template-columns: 1.3fr 1fr; }
+.monthly-report .card {
+  min-width: 0;
+  padding: clamp(1rem, 2.4cqi, 1.6rem);
+  background: var(--surface-chrome);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  margin-bottom: 1rem;
+}
+.monthly-report .value { font-weight: 700; font-size: 2rem; letter-spacing: -.035em; }
+.monthly-report small { display: block; }
+.monthly-report .alert {
+  padding: 1rem;
+  border-left: 4px solid #b87525;
+  color: #633e12;
+  background: #fff8eb;
+}
+.monthly-report a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+.monthly-report summary { cursor: pointer; font-weight: 600; }
+.monthly-report .tablewrap { overflow-x: auto; }
+.monthly-report table { width: 100%; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.monthly-report th, .monthly-report td {
+  padding: .65rem;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+  text-align: right;
+}
+.monthly-report th:first-child, .monthly-report td:first-child { text-align: left; }
+.monthly-report th { color: var(--text-muted); font-size: .8rem; }
+.monthly-report ul, .monthly-report ol { padding-left: 1.4rem; list-style: disc; }
+.monthly-report ol { list-style: decimal; }
+.monthly-report li { margin-bottom: .5rem; }
+.monthly-report svg { width: 100%; height: auto; }
+.monthly-report svg text { fill: var(--text-primary); font-size: 13px; }
+.monthly-report .history p { white-space: pre-wrap; }
+
+@container (max-width: 740px) {
+  .monthly-report .grid, .monthly-report .two { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+  body:has(.monthly-report) header:not(.monthly-report header),
+  body:has(.monthly-report) nav { display: none; }
+  body:has(.monthly-report) main, .monthly-report .tablewrap { overflow: visible; }
+  .monthly-report { container-type: normal; font-size: 10pt; }
+  .monthly-report .card { break-inside: avoid; padding: .7rem; }
+  .monthly-report td, .monthly-report th { white-space: normal; font-size: 8pt; padding: .2rem; }
+}

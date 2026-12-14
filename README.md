@@ -224,6 +224,21 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## Monthly reviews
+
+Both signed-in roles can open `/tools/reviews`, including the manager overview.
+The server reads the latest month by default, with earlier months available
+by date. The production reports are not rendered on hosted previews.
+
+Keep all source packages outside the repository. The private
+`t1f_reviews.reports` table is created by the monthly reviews SQL in `drizzle/`.
+It is read through the existing server database connection, not the Data API.
+The December 2026 catch-up importer is specific to that source format:
+`node scripts/reviews/import.mjs /path/to/private-package` (Node 24) validates
+without writing. Only for an approved initial import, use the same command
+with `--publish` and the intended database environment. The transaction
+rejects duplicate months/rep keys; it never overwrites an existing report.
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
