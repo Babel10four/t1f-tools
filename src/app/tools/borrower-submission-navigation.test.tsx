@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decideAccess } from "@/lib/auth/access";
 import { todayLocalYmd } from "./shared/closing-date";
@@ -33,12 +33,21 @@ describe("Borrower Submission Assistant entry points", () => {
   });
 
   describe.each(["user", "admin"] as const)("%s", (role) => {
-    it("opens directly from the hub", async () => {
+    it("features submission on the hub and keeps monthly reviews in More tools", async () => {
       getSessionPayload.mockResolvedValueOnce({ role });
-      render(await ToolsHubPage());
+      const { container } = render(await ToolsHubPage());
       expect(decideAccess(path, role).action).toBe("allow");
       const link = screen.getByRole("link", { name: "Open Borrower Submission Assistant" });
       expect(link).toHaveAttribute("href", path);
+      const start = screen.getByRole("heading", { name: "Start here" }).closest("section")!;
+      expect(within(start).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+        "Deal Sheet Builder", "Borrower Submission Assistant", "Credit Copilot",
+      ]);
+      const more = screen.getByRole("heading", { name: "More tools" }).closest("section")!;
+      const reviews = within(more).getByRole("link", { name: "Open Rep Reviews" });
+      expect(reviews).toHaveAttribute("href", "/tools/reviews");
+      expect(container.querySelectorAll('a[href="/tools/reviews"]')).toHaveLength(1);
+      expect(container).not.toHaveTextContent(/JSON harness|Advanced \/ Internal|Loan Pricing Engine|Property Intel/i);
     });
 
     it("leaves the current deal sheet open without forwarding deal inputs", () => {

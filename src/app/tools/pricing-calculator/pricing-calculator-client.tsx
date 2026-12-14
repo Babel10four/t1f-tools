@@ -193,13 +193,6 @@ export function PricingCalculatorClient() {
             <code className="rounded bg-zinc-100 px-1 py-0.5 text-xs dark:bg-zinc-900">
               POST /api/deal/analyze
             </code>
-            . Need raw JSON?{" "}
-            <a
-              href="/tools/deal-analyzer"
-              className="font-medium text-[var(--brand)] underline underline-offset-2"
-            >
-              /tools/deal-analyzer
-            </a>
             .
           </p>
         }

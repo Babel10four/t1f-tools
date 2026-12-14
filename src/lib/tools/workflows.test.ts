@@ -23,6 +23,11 @@ describe("WORKFLOWS", () => {
 });
 
 describe("workflowsForRole", () => {
+  it.each(["user", "admin"] as const)("routes market research to GIS for %s", (role) => {
+    const research = workflowsForRole(role).find((w) => w.id === "research-deal");
+    expect(research?.steps.map((step) => step.href)).toEqual(["/tools/gis", "/tools/term-sheet"]);
+  });
+
   it("returns every recipe for admin", () => {
     expect(workflowsForRole("admin")).toHaveLength(WORKFLOWS.length);
   });

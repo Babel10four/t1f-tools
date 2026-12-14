@@ -23,7 +23,7 @@ describe("No Deal Yet navigation", () => {
     const link = screen.getByRole("link", { name: /No Deal Yet/ });
     expect(link).toHaveAttribute("href", path);
     expect(link.previousElementSibling).toHaveTextContent("Open Deal Sheet Builder");
-    expect(screen.getByRole("link", { name: "View monthly reviews" })).toHaveAttribute("href", "/tools/reviews");
+    expect(link.nextElementSibling).toBeNull();
   });
 
   it.each(["user", "admin"] as const)("highlights the assistant in the shared desktop and mobile rail for %s", (role) => {
@@ -31,6 +31,7 @@ describe("No Deal Yet navigation", () => {
     const link = screen.getByRole("link", { name: "No Deal Yet", current: "page" });
     expect(link).toHaveAttribute("href", path);
     expect(link.previousElementSibling).toHaveTextContent("Deal Sheet");
-    expect(link.nextElementSibling).toHaveTextContent("Rep Reviews");
+    expect(link.nextElementSibling).toHaveTextContent("KPI Command");
+    expect(screen.getByRole("link", { name: "Rep Reviews" }).nextElementSibling).toBeNull();
   });
 });

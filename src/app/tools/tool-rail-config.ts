@@ -47,12 +47,6 @@ export const TOOL_RAIL_ITEMS: ToolRailItem[] = [
     icon: "conversation",
   },
   {
-    href: "/tools/reviews",
-    shortLabel: "Rep Reviews",
-    title: "Rep Monthly Reviews",
-    icon: "calendar",
-  },
-  {
     href: KPI_COMMAND_TOOL.href,
     shortLabel: KPI_COMMAND_TOOL.label,
     title: "KPI Command — sales performance dashboard",
@@ -93,6 +87,12 @@ export const TOOL_RAIL_ITEMS: ToolRailItem[] = [
     shortLabel: "Email",
     title: "Email Templates",
     icon: "mail",
+  },
+  {
+    href: "/tools/reviews",
+    shortLabel: "Rep Reviews",
+    title: "Rep Monthly Reviews",
+    icon: "calendar",
   },
   {
     href: "/tools/deal-analyzer",

@@ -7,11 +7,11 @@ import { PRODUCT_TAGLINE } from "@/lib/branding";
 import {
   filterHubPageModel,
   hubHeroDescriptionForRole,
-  hrefVisibleToRole,
   primaryCtaHrefForRole,
   primaryCtaLabelForRole,
 } from "@/lib/tools/tool-visibility";
 import {
+  BORROWER_SUBMISSION_TOOL,
   CREDIT_COPILOT_TOOL,
   NO_DEAL_YET_TOOL,
   type LiveToolDef,
@@ -33,17 +33,17 @@ export default async function ToolsHubPage() {
     executionTools.find((tool) => tool.href === primaryHref) ?? executionTools[0];
   const primaryTools = [
     primaryExecutionTool,
-    hub.performanceTools[0],
+    hub.resourcesTools.find((tool) => tool.href === BORROWER_SUBMISSION_TOOL.href),
     CREDIT_COPILOT_TOOL,
   ].filter((tool): tool is LiveToolDef => Boolean(tool));
   const primaryHrefs = new Set(primaryTools.map((tool) => tool.href));
   const noDealYet = hub.resourcesTools.find((tool) => tool.href === NO_DEAL_YET_TOOL.href);
   if (noDealYet) primaryHrefs.add(noDealYet.href);
   const secondaryTools = [
-    ...hub.performanceTools,
     ...executionTools,
     ...hub.liveIntelTools,
     ...hub.resourcesTools,
+    ...hub.performanceTools,
   ].filter(
     (tool, index, tools) =>
       !primaryHrefs.has(tool.href) &&
@@ -66,7 +66,7 @@ export default async function ToolsHubPage() {
             {role === "admin" ? "Admin workspace" : "Rep workspace"}
           </p>
           <h1 className="mt-3 max-w-2xl text-3xl font-semibold tracking-[-0.035em] sm:text-4xl">
-            Deal work and rep performance, in one place.
+            What does your borrower need?
           </h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-emerald-50/75">
             {hubHeroDescriptionForRole(role)}
@@ -87,35 +87,14 @@ export default async function ToolsHubPage() {
                 {noDealYet.label}
               </Link>
             )}
-            <Link
-              href="/tools/reviews"
-              className="px-2 py-2.5 text-sm font-semibold text-emerald-50 underline-offset-4 hover:underline"
-            >
-              View monthly reviews
-            </Link>
           </div>
         </div>
       </section>
 
       <section>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--brand)]">
-              Start here
-            </p>
-            <h2 className="mt-1 text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-              The three places you’ll use most
-            </h2>
-          </div>
-          {hrefVisibleToRole("/tools/deal-analyzer", role) ? (
-            <Link
-              href="/tools/deal-analyzer"
-              className="text-sm font-medium text-[var(--text-muted)] underline underline-offset-4 hover:text-[var(--text-primary)]"
-            >
-              View JSON harness
-            </Link>
-          ) : null}
-        </div>
+        <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+          Start here
+        </h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {primaryTools.map((tool) => (
             <LiveToolCard key={tool.href} tool={tool} />
@@ -128,9 +107,6 @@ export default async function ToolsHubPage() {
           <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
             More tools
           </h2>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Sales performance, property research, communication, and quoting tools.
-          </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {secondaryTools.map((tool) => (
               <LiveToolCard key={tool.href} tool={tool} />
