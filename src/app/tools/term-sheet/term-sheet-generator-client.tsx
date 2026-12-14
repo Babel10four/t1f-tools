@@ -5,6 +5,7 @@ import type { ChangeEvent } from "react";
 import { DisclosureBanner } from "@/components/tools/disclosure-banner";
 import { ToolPageHeader } from "@/components/tools/tool-page-header";
 import { Button } from "@/components/ui/button";
+import { trackSalesEvent } from "@/lib/analytics/sales-engagement";
 import {
   TERM_SHEET_DISCLAIMER_DETAILS,
   TERM_SHEET_DISCLAIMER_SUMMARY,
@@ -164,6 +165,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
     } else {
       setSuccessPayload(result.quote);
       setPhase("success");
+      trackSalesEvent("quoted");
     }
   }, [flow, fields, review]);
 
@@ -588,6 +590,7 @@ export function TermSheetGeneratorClient({ calculator }: { calculator?: Purchase
       {!review && <details className="rounded-xl border border-zinc-200 bg-white p-4" open={flow === "purchase" ? true : undefined}>
         <summary className="cursor-pointer text-sm font-semibold">Compare another offer</summary>
         <div className="mt-4"><OfferComparisonViews key={dealNumber} ref={offers}
+          activeQuote={previewIsCurrent && successPayload ? successPayload : undefined}
           allowTiming={flow === "purchase" && fields.borrowingRehabFunds === "yes"}
           dealKey={JSON.stringify([fields.purchasePrice, fields.collateralPropertyAddress])}
         /></div>

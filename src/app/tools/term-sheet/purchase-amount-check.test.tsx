@@ -20,7 +20,8 @@ describe("purchase amount check", () => {
   it("shows request dollars and real input links without submitting; editing invalidates a generated sheet", async () => {
     const analyze = vi.fn(async (_url: string, options: RequestInit) =>
       new Response(JSON.stringify(await runDealAnalyze(JSON.parse(String(options.body))))));
-    vi.stubGlobal("fetch", analyze);
+    vi.stubGlobal("fetch", (url: string, options: RequestInit) => url === "/api/deal/engagement"
+      ? Promise.resolve(new Response(null, { status: 204 })) : analyze(url, options));
     render(<TermSheetGeneratorClient />);
     for (const [field, value] of Object.entries(sample)) {
       if (!["purchasePrice", "rehabBudget", "arv", "experienceTier", "requestedLoanAmount"].includes(field)) continue;

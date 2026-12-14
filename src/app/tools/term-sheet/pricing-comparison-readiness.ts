@@ -17,9 +17,10 @@ function parse(raw: string, kind: Kind, min: number, max: number): Value {
   return { status: "known", value };
 }
 
-const money = (s: string) => parse(s, "money", 0, Number.MAX_SAFE_INTEGER / 100);
+export const money = (s: string) => parse(s, "money", 0, Number.MAX_SAFE_INTEGER / 100);
 const positiveMoney = (s: string) => parse(s, "money", 0.01, Number.MAX_SAFE_INTEGER / 100);
-const percent = (s: string) => parse(s, "percent", 0, 100);
+export const percent = (s: string) => parse(s, "percent", 0, 100);
+export const months = (s: string) => parse(s, "months", Number.MIN_VALUE, Number.MAX_SAFE_INTEGER);
 type SideRaw = {
   structure: LoanStructure;
   leveragePercentOfPurchase: string;
@@ -42,7 +43,7 @@ export function getComparisonReadiness(raw: Raw) {
   const initial = positiveMoney(raw.initialLoanAmount);
   const holdback = money(raw.holdbackAmount);
   const average = percent(raw.avgHoldbackDisbursedPct);
-  const duration = parse(raw.loanDurationMonths, "months", Number.MIN_VALUE, Number.MAX_SAFE_INTEGER);
+  const duration = months(raw.loanDurationMonths);
   const fields: Record<string, Value> = {
     "pc-purchase-price": purchase,
     "pc-initial-loan": initial,

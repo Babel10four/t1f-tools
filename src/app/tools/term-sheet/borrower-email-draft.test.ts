@@ -3,7 +3,7 @@ import { runDealAnalyze } from "@/lib/engines/deal/analyze";
 import { getFallbackPolicySnapshot } from "@/lib/engines/deal/policy/policy-snapshot";
 import { buildDealAnalyzeRequest, type LoanAssistantFields } from "../loan-structuring-assistant/build-deal-analyze-request";
 import { DEFAULT_DEAL_FORM_FIELDS } from "../shared/deal-form-session";
-import { buildDelayedBorrowerEmail, buildStandardBorrowerEmail } from "./borrower-email-draft";
+import { buildDelayedBorrowerEmail, buildStandardBorrowerEmail, followUpItems } from "./borrower-email-draft";
 import { buildDelayedPurchaseDocument, type DelayedPurchasePreviewProps } from "./delayed-purchase-document";
 
 const metadata = {
@@ -21,6 +21,23 @@ const purchase = (arv: string) => quote("purchase", {
 });
 
 describe("borrower email from a generated term sheet", () => {
+  it("changes the ask, never the loan, across the five follow-up goals", async () => {
+    const result = await purchase("280000");
+    for (const [objective, ask] of [
+      ["initial", "fit your plans"], ["ready", "get started"], ["shopping", "other offer"],
+      ["cash", "bring to closing"], ["reminder", "still planning"],
+    ] as const) {
+      const draft = buildStandardBorrowerEmail(metadata, result, { objective, items: [] })!;
+      expect(draft.body).toContain(ask);
+      expect(draft.body).toContain("Indicative total loan: $210,000");
+      expect(draft.body).toContain("non-binding");
+      expect(draft.body).not.toMatch(/•|\$230,000|PRIVATE DEAL CODE|INTERNAL CONTACT/);
+    }
+    expect(followUpItems("refinance", false)).not.toContain("Purchase contract");
+    expect(followUpItems("purchase", false)).not.toContain("Rehab scope and budget");
+    expect(followUpItems("delayed", true)).toContain("Rehab scope and budget");
+  });
+
   it.each([
     { arv: "400000", total: "$230,000", acquisition: "$180,000" },
     { arv: "280000", total: "$210,000", acquisition: "$160,000" },
@@ -89,6 +106,11 @@ describe("borrower email from a generated term sheet", () => {
     expect(draft.body).toContain("Reserved for future rehab draws: $42,000");
     expect(draft.body).toContain("Note rate: 8.875%");
     expect(draft.body).not.toMatch(/PRIVATE DEAL CODE|INTERNAL CONTACT|cost basis|\$250,000|973|Not quoted|cash to close/i);
+    const follow = buildDelayedBorrowerEmail(metadata, buildDelayedPurchaseDocument(props), {
+      objective: "ready", items: ["Rehab scope and budget"],
+    })!;
+    expect(follow.body).toContain("• Rehab scope and budget");
+    expect(follow.body).not.toMatch(/cost basis|\$250,000|margin|FICO|Purchase contract/i);
     const rejected = buildDelayedPurchaseDocument({
       ...props, response: { ...props.response, pricing: { ...props.response.pricing, status: "needs_review" } },
     });

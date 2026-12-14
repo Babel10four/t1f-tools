@@ -178,7 +178,7 @@ function SalesEngagement({ sales }: { sales: DashboardKpis["sales"] }) {
         unique deals, individual reps or verified borrower objections. Admin activity is excluded.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <KpiCard label="Scenarios compared" value={sales.compared} hint="Successful side-by-side comparisons" />
+        <KpiCard label="Scenarios compared" value={sales.compared} hint="Two T1F options compared side by side" />
         <KpiCard label="Option B selected" value={sales.selected} />
         <KpiCard label="Exports after comparison" value={sales.exported} hint="PDF downloads and copied terms" />
         <KpiCard label="Objections explored" value={sales.concerns} />
@@ -199,6 +199,39 @@ function SalesEngagement({ sales }: { sales: DashboardKpis["sales"] }) {
                 <li className="flex justify-between gap-2" key={topic.label}>
                   <span>{topic.label}</span>
                   <span className="font-medium tabular-nums">{topic.selections}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
+      <h3 className="mt-5 text-sm font-medium text-zinc-800 dark:text-zinc-200">Quote follow-through</h3>
+      <p className="mb-3 mt-1 text-xs text-zinc-600 dark:text-zinc-300">
+        Copies show preparation, not emails sent, CRM saves or conversions. Quotes and copies can fall in different reporting windows.
+      </p>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:col-span-2">
+          <KpiCard label="Follow-up emails copied" value={sales.followUps} hint="Message copies, including repeats. Subjects excluded." />
+          <KpiCard
+            label="Quote-to-follow-up activity"
+            value={sales.followUpRate === null ? "—" : sales.followUpRate + "%"}
+            hint={`First message copies: ${sales.firstCopies} · Original quotes: ${sales.quoted}`}
+          />
+          <KpiCard label="Competitor comparisons completed" value={sales.competitor} hint="Reviewed comparisons using the current T1F quote." />
+          <KpiCard label="CRM notes copied" value={sales.crm} />
+        </div>
+        <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/40">
+          <h4 className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Copies by follow-up type
+          </h4>
+          {!sales.followUps ? (
+            <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">No follow-up messages copied.</p>
+          ) : (
+            <ol className="mt-2 space-y-1 text-sm">
+              {sales.objectives.map(({ label, copies }) => (
+                <li className="flex justify-between gap-2" key={label}>
+                  <span>{label}</span>
+                  <span className="font-medium tabular-nums">{copies}</span>
                 </li>
               ))}
             </ol>

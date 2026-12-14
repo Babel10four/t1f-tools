@@ -443,7 +443,8 @@ describe("TermSheetGeneratorClient", () => {
     preview = within(await screen.findByTestId("ts-preview"));
     expect(preview.getByTestId("ts-download-pdf")).toBeEnabled();
     expect(preview.getByText("Example Portfolio")).toBeInTheDocument();
-    expect(JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]!.body as string).deal.payoffAmount).toBe(510000);
+    const quotes = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/deal/analyze");
+    expect(JSON.parse(quotes.at(-1)![1]!.body as string).deal.payoffAmount).toBe(510000);
     fireEvent.change(screen.getByTestId("ts-closing-date"), { target: { value: "2030-03-15" } });
     expect(screen.queryByTestId("ts-export-bar")).not.toBeInTheDocument();
   });

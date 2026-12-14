@@ -240,13 +240,15 @@ export async function getDashboardKpis(
       notInArray(platformEvents.eventType, salesTypes),
     );
     const concern = sql<string | null>`${platformEvents.metadata}->>'concern'`;
+    const objective = sql<string | null>`${platformEvents.metadata}->>'objective'`;
+    const firstForQuote = sql<boolean | null>`${platformEvents.metadata}->'firstForQuote' = 'true'::jsonb`;
     const [windowRows, salesRows] = await Promise.all([
       db.select({
         createdAt: platformEvents.createdAt,
         eventType: platformEvents.eventType,
         toolKey: platformEvents.toolKey,
       }).from(platformEvents).where(generalWindow),
-      db.select({ eventType: platformEvents.eventType, concern, count: count() })
+      db.select({ eventType: platformEvents.eventType, concern, objective, firstForQuote, count: count() })
         .from(platformEvents)
         .where(and(
           gte(platformEvents.createdAt, since),
@@ -255,7 +257,7 @@ export async function getDashboardKpis(
           eq(platformEvents.role, "user"),
           eq(platformEvents.status, "success"),
         ))
-        .groupBy(platformEvents.eventType, concern),
+        .groupBy(platformEvents.eventType, concern, objective, firstForQuote),
     ]);
 
     const byDay = new Map<string, number>();

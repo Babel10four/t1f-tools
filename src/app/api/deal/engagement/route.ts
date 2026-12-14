@@ -27,7 +27,9 @@ export async function POST(req: Request) {
       toolKey: ANALYZE_TOOL_KEYS.termSheetPreview,
       route: "/api/deal/engagement",
       status: "success",
-      metadata: payload.concern ? { concern: payload.concern } : {},
+      metadata: payload.event === "followUp"
+        ? { objective: payload.objective, firstForQuote: payload.firstForQuote }
+        : "concern" in payload ? { concern: payload.concern } : {},
     });
   }
   return new Response(null, { status: 204 });

@@ -25,8 +25,10 @@ export type PricingComparisonInputs = {
   purchasePrice: number;
   /** Shared acquisition advance used by a side when it has no leverage set, dollars. */
   initialLoanAmount: number;
-  /** Holdback (rehab) amount, dollars. Shared across both sides. */
+  /** Holdback (rehab) amount, dollars. Shared for manual comparisons. */
   holdbackAmount: number;
+  /** Exact other-offer dollars in quote mode. Never borrow the T1F amounts. */
+  competitorFunding?: { initialLoanAmount: number; holdbackAmount: number };
   /** Average fraction of the holdback disbursed across the term (0-1, e.g. 0.5 = 50%). */
   avgHoldbackDisbursedFraction: number;
   /** Loan duration in months. */
@@ -143,8 +145,8 @@ export function computePricingComparison(
   const competitor = computeSide(
     inputs.competitor,
     inputs.purchasePrice,
-    inputs.initialLoanAmount,
-    inputs.holdbackAmount,
+    inputs.competitorFunding?.initialLoanAmount ?? inputs.initialLoanAmount,
+    inputs.competitorFunding?.holdbackAmount ?? inputs.holdbackAmount,
     inputs.avgHoldbackDisbursedFraction,
     inputs.loanDurationMonths,
   );

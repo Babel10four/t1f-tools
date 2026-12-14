@@ -102,7 +102,7 @@ describe("rep quote workspace through the standard analyzer", () => {
     fireEvent.click(screen.getByTestId("ts-copy-summary"));
     fireEvent.click(screen.getByTestId("ts-download-pdf"));
     await waitFor(() => expect(events).toEqual([
-      { event: "compared" }, { event: "compared" }, { event: "selected" },
+      { event: "quoted" }, { event: "compared" }, { event: "compared" }, { event: "selected" },
       { event: "exported" }, { event: "exported" },
     ]));
     const text = copy.mock.calls[0][0];
@@ -143,7 +143,7 @@ describe("rep quote workspace through the standard analyzer", () => {
     await act(async () => finish());
     expect(screen.queryByTestId("ts-preview")).toBeNull();
     expect(screen.queryByText("Use option B")).toBeNull();
-    expect(events).toEqual([]);
+    expect(events).toEqual([{ event: "quoted" }]);
   });
 
   it("never reinterprets an omitted purchase request when changing a rate", async () => {
@@ -154,6 +154,51 @@ describe("rep quote workspace through the standard analyzer", () => {
     await screen.findByRole("button", { name: "Use option B" });
     expect(requests[1].deal).toEqual(requests[0].deal);
     expect(requests[1].assumptions?.noteRatePercent).toBe(10);
+  });
+
+  it("prepares only the chosen requests, counts successful messages once per quote, and guards switches", async () => {
+    userEvent.setup();
+    const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    await purchase();
+    fireEvent.click(button("Draft borrower email"));
+    const goal = () => screen.getByLabelText("Follow-up goal");
+    const message = () => screen.getByLabelText("Email message") as HTMLTextAreaElement;
+    fireEvent.change(goal(), { target: { value: "ready" } });
+    fireEvent.click(screen.getByLabelText("Purchase contract"));
+    fireEvent.click(screen.getByLabelText("Rehab scope and budget"));
+    expect(message().value).toMatch(/\$210,000[\s\S]*\$160,000[\s\S]*\$50,000/);
+    expect(message().value).toContain("• Purchase contract\n• Rehab scope and budget");
+    expect(message().value).not.toMatch(/Title or escrow|230,000|FICO|approved|Option B/);
+    fireEvent.change(message(), { target: { value: message().value + "\nPrivate edit" } });
+    fireEvent.change(goal(), { target: { value: "shopping" } });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(goal()).toHaveValue("ready");
+    expect(message().value).toContain("Private edit");
+    fireEvent.click(button("Copy subject"));
+    copy.mockRejectedValueOnce(new Error("Denied"));
+    fireEvent.click(button("Copy message"));
+    await screen.findByText(/Clipboard unavailable/);
+    expect(events).toEqual([{ event: "quoted" }]);
+    fireEvent.click(button("Copy message"));
+    await screen.findByText("Message copied.");
+    expect(copy).toHaveBeenLastCalledWith(message().value);
+    ask("200000");
+    calculate();
+    fireEvent.click(await screen.findByRole("button", { name: "Use option B" }));
+    fireEvent.click(button("Draft borrower email"));
+    expect(goal()).toHaveValue("initial");
+    expect(message().value).toContain("$150,000");
+    expect(message().value).not.toMatch(/Private edit|Purchase contract|210,000/);
+    fireEvent.change(goal(), { target: { value: "cash" } });
+    fireEvent.click(button("Copy message"));
+    await screen.findByText("Message copied.");
+    expect(events).toEqual([
+      { event: "quoted" }, { event: "followUp", objective: "ready", firstForQuote: true },
+      { event: "compared" }, { event: "selected" },
+      { event: "followUp", objective: "cash", firstForQuote: false },
+    ]);
+    expect(JSON.stringify(sessionStorage)).not.toMatch(/Private edit|Purchase contract|followUp/);
   });
 
   it("keeps the refinance payoff and holdback fixed, and removes the workspace for reimbursement", async () => {

@@ -24,11 +24,41 @@ describe("sales reporting", () => {
       { eventType: "deal_analyze_run", concern: null, count: 40 },
     ])).toEqual({
       compared: 5, selected: 3, exported: 4, concerns: 6, actions: 1, rate: 17,
+      quoted: 0, firstCopies: 0, followUps: 0, followUpRate: null, objectives: [], competitor: 0, crm: 0,
       topics: [
         { label: "Lower rate elsewhere", selections: 4, actions: 1 },
         { label: "Requested vs. quoted", selections: 2, actions: 0 },
       ],
     });
+  });
+
+  it("counts each copied message by objective but only first copies toward quote follow-through", () => {
+    const copy = { eventType: types.followUp, objective: "ready", firstForQuote: true, count: 1 };
+    expect(summarizeSales([
+      { eventType: types.quoted, count: 3 },
+      { eventType: types.competitor, count: 2 },
+      { eventType: types.crm, count: 4 },
+      copy, { ...copy, firstForQuote: false, count: 2 },
+      { ...copy, objective: "shopping" },
+      { ...copy, objective: "invalid", count: 99 },
+      { ...copy, firstForQuote: null, count: 99 },
+      { eventType: types.selected, count: 1 },
+    ])).toMatchObject({
+      quoted: 3, firstCopies: 2, followUps: 4, followUpRate: 67, competitor: 2, crm: 4,
+      compared: 0, selected: 1, exported: 0, concerns: 0, actions: 0, topics: [],
+      objectives: [
+        { label: "Ready to move forward", copies: 3 },
+        { label: "Shopping another lender", copies: 1 },
+      ],
+    });
+  });
+
+  it("does not claim an activity rate when there are no quotes or more first copies than quotes", () => {
+    const copy = { eventType: types.followUp, objective: "initial", firstForQuote: true, count: 2 };
+    const quote = { eventType: types.quoted, count: 1 };
+    expect(summarizeSales([quote]).followUpRate).toBe(0);
+    expect(summarizeSales([copy]).followUpRate).toBeNull();
+    expect(summarizeSales([copy, quote]).followUpRate).toBeNull();
   });
 
   it("distinguishes zero follow-through from missing or inconsistent counts", () => {

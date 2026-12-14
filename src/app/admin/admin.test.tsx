@@ -135,6 +135,26 @@ describe("admin placeholder pages", () => {
     expect(screen.getByTestId("dashboard-usage-charts")).toBeInTheDocument();
     expect(screen.getByText("Sales Tool Engagement")).toBeInTheDocument();
     expect(screen.getByText("No objections selected.")).toBeInTheDocument();
+    expect(screen.getByText("No follow-up messages copied.")).toBeInTheDocument();
+  });
+
+  it("distinguishes message copies from quote follow-through and keeps the new metrics aggregate", () => {
+    const sales = summarizeSales([
+      { eventType: "term_sheet_quote_ready", count: 4 },
+      { eventType: "term_sheet_follow_up_copied", objective: "cash", firstForQuote: true, count: 3 },
+      { eventType: "term_sheet_follow_up_copied", objective: "cash", firstForQuote: false, count: 2 },
+      { eventType: "term_sheet_competitor_compared", count: 2 },
+      { eventType: "term_sheet_crm_note_copied", count: 1 },
+    ]);
+    render(<AdminDashboardView kpis={{ ...MOCK_KPIS, sales }} />);
+    const panel = screen.getByRole("region", { name: "Sales Tool Engagement" });
+    expect(panel).toHaveTextContent("Quote-to-follow-up activity75%");
+    expect(panel).toHaveTextContent("First message copies: 3 · Original quotes: 4");
+    expect(panel).toHaveTextContent("Follow-up emails copied5");
+    expect(panel).toHaveTextContent("Concerned about cash to close5");
+    expect(panel).toHaveTextContent("Competitor comparisons completed2");
+    expect(panel).toHaveTextContent("CRM notes copied1");
+    expect(panel).not.toHaveTextContent("term_sheet_");
   });
 
   it("shows ranked rep interactions and the recorded action ratio", () => {

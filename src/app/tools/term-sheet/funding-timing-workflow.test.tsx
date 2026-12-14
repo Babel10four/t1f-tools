@@ -42,8 +42,8 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   vi.clearAllMocks();
-  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) =>
-    Response.json(await runDealAnalyze(JSON.parse(String(init.body))))));
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => url === "/api/deal/engagement"
+    ? new Response(null, { status: 204 }) : Response.json(await runDealAnalyze(JSON.parse(String(init.body))))));
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copy } });
 });
 afterEach(() => {
@@ -180,7 +180,8 @@ describe("Funding timing through the Term Sheet Creator", () => {
     expect(input("Purchase price")).toHaveValue("");
     enterExample();
     expect(timing().queryByRole("button", { name: /copy|print|download/i })).toBeNull();
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledWith("/api/deal/engagement", expect.objectContaining({ body: '{"event":"quoted"}' }));
     expect(sessionStorage.getItem(DEAL_FORM_SESSION_STORAGE_KEY)).toBe(saved);
     expect(sessionStorage.length).toBe(1);
     expect(localStorage.length).toBe(0);
@@ -195,7 +196,7 @@ describe("Funding timing through the Term Sheet Creator", () => {
     }
     fireEvent.click(screen.getByTestId("ts-generate-button"));
     await screen.findByTestId("ts-export-bar");
-    const requests = vi.mocked(fetch).mock.calls.map(([, init]) => init?.body);
+    const requests = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/deal/analyze").map(([, init]) => init?.body);
     expect(requests).toHaveLength(2);
     expect(requests[1]).toEqual(requests[0]);
   });

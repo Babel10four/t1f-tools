@@ -15,7 +15,8 @@ beforeEach(() => {
   submissions.length = 0;
   sessionStorage.clear();
   vi.stubEnv("T1F_REIMBURSEMENT_POLICY_V1", JSON.stringify(exampleReimbursementPolicy));
-  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+    if (url === "/api/deal/engagement") return new Response(null, { status: 204 });
     const body = JSON.parse(String(init.body)) as DealAnalyzeRequestV1;
     submissions.push(body);
     return Response.json(await runDealAnalyze(body));

@@ -15,6 +15,8 @@ import {
   type PricingComparisonExportInput,
 } from "./pricing-comparison-export";
 import { downloadPricingComparisonPdf } from "./pricing-comparison-pdf";
+import { QuoteCostComparison } from "./quote-cost-comparison";
+import type { StandardQuote } from "./standard-quote";
 import { getComparisonReadiness } from "./pricing-comparison-readiness";
 import { interestMethodLabel, interestMethods, loanDurationLabel } from "./pricing-comparison-copy";
 
@@ -89,12 +91,8 @@ const inputClass =
 const labelClass = "flex flex-col gap-1 text-sm";
 const labelSpanClass = "font-medium text-zinc-800 dark:text-zinc-200";
 
-/**
- * Pricing Comparison — illustrative, non-binding calculator comparing a T1F loan against a
- * competitor's pricing/terms. All inputs are entered manually; see
- * `@/lib/tools/pricing-comparison` for the math.
- */
-export function PricingComparisonPanel() {
+export function PricingComparisonPanel({ activeQuote }: { activeQuote?: StandardQuote }) {
+  const [imported, setImported] = useState<StandardQuote | "expired" | null>(null);
   const [purchasePrice, setPurchasePrice] = useState("");
   const [initialLoanAmount, setInitialLoanAmount] = useState("");
   const [holdbackAmount, setHoldbackAmount] = useState("");
@@ -108,7 +106,6 @@ export function PricingComparisonPanel() {
     loanDurationMonths, t1f, competitor,
   }), [purchasePrice, initialLoanAmount, holdbackAmount, avgHoldbackDisbursedPct, loanDurationMonths, t1f, competitor]);
   const result = useMemo(() => computePricingComparison(readiness.model), [readiness]);
-  const [copied, setCopied] = useState(false);
   const exportInput: PricingComparisonExportInput | null = readiness.readyToShare ? {
     result,
     loanDurationMonths: readiness.model.loanDurationMonths,
@@ -116,24 +113,33 @@ export function PricingComparisonPanel() {
     t1fRatePercent: readiness.model.t1f.ratePercent,
     competitorRatePercent: readiness.model.competitor.ratePercent,
   } : null;
-  const drawDisclosure = exportInput && drawAssumptionRow(exportInput.averageDrawPercent);
 
-  async function onCopyForEmail() {
-    if (!exportInput) return;
-    const ok = await copyRichOrPlain(
-      buildPricingComparisonEmailHtml(exportInput),
-      buildPricingComparisonPlainText(exportInput),
-    );
-    if (ok) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } else {
-      window.alert("Could not copy. Select the on-screen values manually or try HTTPS.");
-    }
-  }
-
-  function onDownloadPdf() {
-    if (exportInput) void downloadPricingComparisonPdf(exportInput);
+  // Manual drafts are independent. Do not leave their exports visible in quote
+  // mode or resurrect an old comparison after an Original → B → Original switch.
+  const current = activeQuote?.request.programContext?.scenario !== "delayed_purchase_rehab"
+    && (activeQuote?.response.loan.amount ?? 0) > 0 ? activeQuote : undefined;
+  const importButton = current && (
+    <Button variant="secondary" onClick={() => setImported(current)}>Use current T1F quote</Button>
+  );
+  if (imported) {
+    if (imported !== current && imported !== "expired") setImported("expired");
+    return <section data-testid="pricing-comparison" className="grid min-w-0 gap-4 rounded-xl border border-[var(--border-subtle)] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Pricing Comparison</h2>
+        <Button variant="secondary" onClick={() => setImported(null)}>Return to manual entry</Button>
+      </div>
+      {imported === current ? (
+        <QuoteCostComparison quote={current}>
+          {input => <>
+            {input && <ComparisonOutcome exportInput={input} />}
+            <ComparisonActions exportInput={input} />
+          </>}
+        </QuoteCostComparison>
+      ) : <div className="space-y-3">
+        <p role="status">The quote changed. The previous comparison was cleared. {current ? "Import the current quote to compare again." : "Generate a new preview to compare again."}</p>
+        {importButton}
+      </div>}
+    </section>;
   }
 
   function validation(id: string) {
@@ -178,26 +184,12 @@ export function PricingComparisonPanel() {
           <h2 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
             Pricing Comparison
           </h2>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              data-testid="pc-copy-email"
-              onClick={() => void onCopyForEmail()}
-              disabled={!exportInput}
-            >
-              {copied && exportInput ? "Copied" : "Copy for email"}
-            </Button>
-            <Button
-              size="sm"
-              data-testid="pc-download-pdf"
-              onClick={onDownloadPdf}
-              disabled={!exportInput}
-            >
-              Download PDF
-            </Button>
-          </div>
+          <ComparisonActions exportInput={exportInput} />
         </div>
+        {importButton && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-[var(--surface-soft)] p-3">
+          {importButton}
+          <p className="text-sm text-[var(--text-muted)]">Start with the selected terms. Your manual entries stay separate.</p>
+        </div>}
         <p className="max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
           Compare the estimated cost of two offers using their pricing and terms.
           Set a purchase price to compare leverage — e.g. a competitor
@@ -534,19 +526,70 @@ export function PricingComparisonPanel() {
       </div>
 
       {/* Comparison */}
-      {exportInput && drawDisclosure && <section aria-label="Cost comparison" className="space-y-3">
-        <dl className="grid gap-4 sm:grid-cols-2">
-          {buildPricingComparisonOutcomeRows(exportInput).map((row, i) =>
-            <div key={row.label} className="rounded-lg border border-zinc-300 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-900">
-              <dt className="text-sm text-zinc-700 dark:text-zinc-300">{row.label}</dt>
-              <dd data-testid={i === 0 ? "pc-pricing-gap" : "pc-upfront-savings"} className="mt-1 text-lg font-semibold tabular-nums">
-                {row.value}
-              </dd>
-            </div>
-          )}
-        </dl>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{drawDisclosure.label}: {drawDisclosure.value}.</p>
-      </section>}
+      {exportInput && <ComparisonOutcome exportInput={exportInput} />}
+    </section>
+  );
+}
+
+function ComparisonActions({ exportInput }: { exportInput: PricingComparisonExportInput | null }) {
+  const [copied, setCopied] = useState(false);
+
+  async function onCopyForEmail() {
+    if (!exportInput) return;
+    const ok = await copyRichOrPlain(
+      buildPricingComparisonEmailHtml(exportInput),
+      buildPricingComparisonPlainText(exportInput),
+    );
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } else {
+      window.alert("Could not copy. Select the on-screen values manually or try HTTPS.");
+    }
+  }
+
+  function onDownloadPdf() {
+    if (exportInput) void downloadPricingComparisonPdf(exportInput);
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="secondary"
+        size="sm"
+        data-testid="pc-copy-email"
+        onClick={() => void onCopyForEmail()}
+        disabled={!exportInput}
+      >
+        {copied && exportInput ? "Copied" : "Copy for email"}
+      </Button>
+      <Button
+        size="sm"
+        data-testid="pc-download-pdf"
+        onClick={onDownloadPdf}
+        disabled={!exportInput}
+      >
+        Download PDF
+      </Button>
+    </div>
+  );
+}
+
+function ComparisonOutcome({ exportInput }: { exportInput: PricingComparisonExportInput }) {
+  const drawDisclosure = drawAssumptionRow(exportInput.averageDrawPercent);
+  return (
+    <section aria-label="Cost comparison" className="space-y-3">
+      <dl className="grid gap-4 sm:grid-cols-2">
+        {buildPricingComparisonOutcomeRows(exportInput).map((row, i) =>
+          <div key={row.label} className="rounded-lg border border-zinc-300 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <dt className="text-sm text-zinc-700 dark:text-zinc-300">{row.label}</dt>
+            <dd data-testid={i === 0 ? "pc-pricing-gap" : "pc-upfront-savings"} className="mt-1 text-lg font-semibold tabular-nums">
+              {row.value}
+            </dd>
+          </div>
+        )}
+      </dl>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{drawDisclosure.label}: {drawDisclosure.value}.</p>
     </section>
   );
 }
