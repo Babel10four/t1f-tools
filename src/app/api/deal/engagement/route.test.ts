@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authCookieName, signSessionToken } from "@/lib/auth/session-token";
 import { trackConversion, type ConversionEvent } from "@/lib/analytics/borrower-conversion";
 import { trackFollowUp, trackSalesEvent } from "@/lib/analytics/sales-engagement";
+import { trackSubmission, type SubmissionEvent } from "@/lib/analytics/submission";
 import { POST } from "./route";
 
 const save = vi.hoisted(() => vi.fn());
@@ -27,6 +28,68 @@ function post(payload: unknown, headers?: Record<string, string>) {
     body: typeof payload === "string" ? payload : JSON.stringify(payload),
   }));
 }
+
+describe("Borrower Submission Assistant engagement", () => {
+  it("saves one grouped document list and flag per check, and no details for copies", async () => {
+    const transport = vi.fn().mockResolvedValue(new Response());
+    vi.stubGlobal("fetch", transport);
+    const events: SubmissionEvent[] = [
+      { event: "submissionCheck", missing: ["formation", "agreement"], review: true },
+      { event: "submissionCheck", missing: [], review: false },
+      { event: "submissionEmail" },
+      { event: "submissionHandoff" },
+    ];
+    for (const data of events) trackSubmission(data);
+    expect(transport).toHaveBeenCalledTimes(events.length);
+    for (const [url, init] of transport.mock.calls) {
+      expect(url).toBe("/api/deal/engagement");
+      expect(init).toMatchObject({ method: "POST", keepalive: true });
+      expect((await post(init.body)).status).toBe(204);
+    }
+    expect(save.mock.calls.map(([row]) => [row.eventType, row.metadata])).toEqual([
+      ["submission_check_completed", { missing: ["agreement", "formation"], review: true }],
+      ["submission_check_completed", { missing: [], review: false }],
+      ["submission_email_copied", {}],
+      ["submission_handoff_copied", {}],
+    ]);
+    for (const [row] of save.mock.calls) {
+      expect(row).toMatchObject({ toolKey: "borrower_submission", role: "user", status: "success" });
+    }
+  });
+
+  it("rejects extra fields, text, internal checks, repeats and malformed flags before posting and on receipt", async () => {
+    const transport = vi.fn();
+    vi.stubGlobal("fetch", transport);
+    const check = { event: "submissionCheck", missing: ["agreement"], review: true };
+    for (const invalid of [
+      { ...check, name: "Alex" }, { ...check, date: "2099-01-06" }, { ...check, review: "true" },
+      { ...check, missing: "agreement" }, { ...check, missing: ["agreement", "agreement"] },
+      { ...check, missing: ["bank", "entityNameMismatch"] }, { ...check, missing: ["constructor"] },
+      { ...check, missing: [{ id: "agreement" }] }, { ...check, missing: [null] },
+      { event: "submissionCheck", missing: [] }, { event: "submissionCheck", review: false },
+      { event: "submissionEmail", text: "Private email" }, { event: "submissionHandoff", role: "user" },
+    ]) {
+      trackSubmission(invalid as SubmissionEvent);
+      expect((await post(invalid)).status).toBe(400);
+    }
+    expect(transport).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("excludes admin activity and anonymous checks, without breaking the tool when analytics fails", async () => {
+    const sample = { event: "submissionCheck", missing: [], review: true } satisfies SubmissionEvent;
+    expect((await post(sample, { cookie: "" })).status).toBe(401);
+    const admin = authCookieName() + "=" + await signSessionToken("admin", "admin-test");
+    expect((await post(sample, { cookie: admin })).status).toBe(204);
+    expect((await post({ event: "submissionEmail" }, { cookie: admin })).status).toBe(204);
+    expect((await post({ event: "submissionHandoff" }, { cookie: admin })).status).toBe(204);
+    expect(save).not.toHaveBeenCalled();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    expect(trackSubmission(sample)).toBeUndefined();
+    save.mockRejectedValue(new Error("offline"));
+    expect((await post(sample)).status).toBe(204);
+  });
+});
 
 describe("No Deal Yet engagement", () => {
   it("sends only choices and a first-topic flag, using a separate key from term sheets", async () => {

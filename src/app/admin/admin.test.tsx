@@ -12,7 +12,9 @@ import { ADMIN_PRIMARY_NAV } from "./admin-nav";
 import type { DashboardKpis } from "@/lib/analytics/dashboard";
 import { summarizeConversion } from "@/lib/analytics/conversion-summary";
 import { summarizeSales } from "@/lib/analytics/sales-summary";
+import { summarizeSubmissions } from "@/lib/analytics/submission-summary";
 import { TOPICS } from "@/lib/tools/no-deal";
+import { DOCUMENTS } from "@/lib/tools/submission";
 import { AdminDashboardView } from "./dashboard/dashboard-view";
 import { DocumentsManager } from "./documents/documents-manager";
 import { RulesManager } from "./rules/rules-manager";
@@ -85,6 +87,7 @@ const MOCK_KPIS: DashboardKpis = {
   dbAvailable: true,
   sales: summarizeSales([]),
   conversion: summarizeConversion([]),
+  readiness: summarizeSubmissions([]),
   totals: {
     loanStructuringAssistantRuns: 3,
     dealAnalyzerRuns: 1,
@@ -140,6 +143,31 @@ describe("admin placeholder pages", () => {
     expect(screen.getByText("No objections selected.")).toBeInTheDocument();
     expect(screen.getByText("No follow-up messages copied.")).toBeInTheDocument();
     expect(screen.getByText("No topics selected.")).toBeInTheDocument();
+    expect(screen.getByText("No documents marked missing.")).toBeInTheDocument();
+  });
+
+  it("separates missing documents, internal flags, clean checks and copies without listing individual reviews", () => {
+    const readiness = summarizeSubmissions([
+      { eventType: "submission_check_completed", metadata: { missing: ["agreement", "formation"], review: true }, count: 2 },
+      { eventType: "submission_check_completed", metadata: { missing: ["agreement"], review: false }, count: 1 },
+      { eventType: "submission_check_completed", metadata: { missing: [], review: true }, count: 1 },
+      { eventType: "submission_check_completed", metadata: { missing: [], review: false }, count: 4 },
+      { eventType: "submission_email_copied", metadata: {}, count: 3 },
+      { eventType: "submission_handoff_copied", metadata: {}, count: 5 },
+      { eventType: "submission_check_completed", metadata: { missing: ["untrusted"], review: true }, count: 99 },
+      { eventType: "submission_check_completed", metadata: { missing: [], review: "false" }, count: 99 },
+      { eventType: "no_deal_email_copied", metadata: { outcome: "ready" }, count: 99 },
+    ]);
+    render(<AdminDashboardView kpis={{ ...MOCK_KPIS, readiness }} />);
+    const panel = screen.getByRole("region", { name: "Application Readiness" });
+    expect(panel).toHaveTextContent("Submission checks performed8");
+    expect(panel).toHaveTextContent("Flagged for internal review3");
+    expect(panel).toHaveTextContent("Checks with no outstanding items4");
+    expect(panel).toHaveTextContent(DOCUMENTS.agreement + "3" + DOCUMENTS.formation + "2");
+    expect(panel).toHaveTextContent("Missing-item emails copied3");
+    expect(panel).toHaveTextContent("Loan expert handoffs copied5");
+    expect(panel).not.toHaveTextContent(/submission_|untrusted/);
+    expect(screen.getByRole("region", { name: "Borrower Conversion" })).toHaveTextContent("Borrower emails0");
   });
 
   it("ranks all topic selections but counts one use per conversation and only Ready to apply emails as invitations", () => {

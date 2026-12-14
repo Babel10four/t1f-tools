@@ -299,6 +299,61 @@ function BorrowerConversion({ conversion }: { conversion: DashboardKpis["convers
   );
 }
 
+function ApplicationReadiness({ readiness }: { readiness: DashboardKpis["readiness"] }) {
+  return (
+    <section aria-labelledby="application-readiness">
+      <h2 id="application-readiness" className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+        Application Readiness
+      </h2>
+      <p className="mb-3 mt-1 text-xs text-zinc-600 dark:text-zinc-300">
+        Rep activity in the Borrower Submission Assistant. Counts include repeat checks and copies, not admin tests.
+        They don’t measure unique files, emails sent, submissions or approvals.
+      </p>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <KpiCard label="Submission checks performed" value={readiness.checks} />
+        <KpiCard label="Flagged for internal review" value={readiness.flagged}
+          hint="Checks with an internal question, with or without missing documents." />
+        <KpiCard label="Checks with no outstanding items" value={readiness.clean}
+          hint="No missing documents or internal questions reported." />
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/40">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Most frequently missing documents
+          </h3>
+          {readiness.documents.length === 0 ? (
+            <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">No documents marked missing.</p>
+          ) : (
+            <ol className="mt-2 space-y-1 text-sm">
+              {readiness.documents.map(({ label, checks }) => (
+                <li className="flex justify-between gap-2" key={label}>
+                  <span>{label}</span>
+                  <span className="font-medium tabular-nums">{checks}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/40">
+          <h3 className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            Follow-up and handoff
+          </h3>
+          <dl className="mt-2 space-y-1 text-sm">
+            <div className="flex justify-between gap-2">
+              <dt>Missing-item emails copied</dt>
+              <dd className="font-medium tabular-nums">{readiness.emails}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>Loan expert handoffs copied</dt>
+              <dd className="font-medium tabular-nums">{readiness.handoffs}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function AdminDashboardView({ kpis }: Props) {
   const { totals, dbAvailable } = kpis;
   if (!dbAvailable) {
@@ -385,13 +440,14 @@ export function AdminDashboardView({ kpis }: Props) {
 
       <SalesEngagement sales={kpis.sales} />
       <BorrowerConversion conversion={kpis.conversion} />
+      <ApplicationReadiness readiness={kpis.readiness} />
 
       <section className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/40">
         <h2 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
           Utilization charts
         </h2>
         <p className="mb-4 mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Sales Tool Engagement and Borrower Conversion events are excluded from these charts and the activity log.
+          Sales Tool Engagement, Borrower Conversion and Application Readiness events are excluded from these charts and the activity log.
           The bar chart totals other events; the stacked chart
           shows the dominant <code className="font-mono text-[11px]">event_type</code>{" "}
           values per UTC day.
