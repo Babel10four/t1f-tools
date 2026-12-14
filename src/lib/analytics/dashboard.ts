@@ -1,8 +1,9 @@
-import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { documents, platformEvents, ruleSets } from "@/db/schema";
-import type { AnalyticsStatus } from "./constants";
+import { SALES_EVENT_TYPES, type AnalyticsStatus } from "./constants";
 import { ANALYZE_TOOL_KEYS } from "./kpi-semantics";
+import { summarizeSales } from "./sales-summary";
 
 /** Preset windows (days) for admin dashboard filters — query `?window=7` etc. */
 export const DASHBOARD_WINDOW_PRESETS = [7, 30, 90, 180] as const;
@@ -27,6 +28,7 @@ export type DashboardAddressHit = {
 export type DashboardKpis = {
   windowDays: number;
   dbAvailable: boolean;
+  sales: ReturnType<typeof summarizeSales>;
   totals: {
     /** `deal_analyze_run` + tool_key = loan_structuring_assistant */
     loanStructuringAssistantRuns: number;
@@ -230,14 +232,31 @@ export async function getDashboardKpis(
       );
     const errorsInWindow = Number(errRow?.c ?? 0);
 
-    const windowRows = await db
-      .select({
+    // Keep coaching clicks and post-quote events out of general usage charts
+    // and the per-event log. Only grouped rep workspace counts reach the page.
+    const salesTypes = Object.values(SALES_EVENT_TYPES);
+    const generalWindow = and(
+      gte(platformEvents.createdAt, since),
+      notInArray(platformEvents.eventType, salesTypes),
+    );
+    const concern = sql<string | null>`${platformEvents.metadata}->>'concern'`;
+    const [windowRows, salesRows] = await Promise.all([
+      db.select({
         createdAt: platformEvents.createdAt,
         eventType: platformEvents.eventType,
         toolKey: platformEvents.toolKey,
-      })
-      .from(platformEvents)
-      .where(gte(platformEvents.createdAt, since));
+      }).from(platformEvents).where(generalWindow),
+      db.select({ eventType: platformEvents.eventType, concern, count: count() })
+        .from(platformEvents)
+        .where(and(
+          gte(platformEvents.createdAt, since),
+          inArray(platformEvents.eventType, salesTypes),
+          eq(platformEvents.toolKey, ANALYZE_TOOL_KEYS.termSheetPreview),
+          eq(platformEvents.role, "user"),
+          eq(platformEvents.status, "success"),
+        ))
+        .groupBy(platformEvents.eventType, concern),
+    ]);
 
     const byDay = new Map<string, number>();
     const byTool = new Map<string | null, number>();
@@ -374,7 +393,7 @@ export async function getDashboardKpis(
         metadata: platformEvents.metadata,
       })
       .from(platformEvents)
-      .where(gte(platformEvents.createdAt, since))
+      .where(generalWindow)
       .orderBy(desc(platformEvents.createdAt))
       .limit(DASHBOARD_RECENT_EVENTS_LIMIT);
 
@@ -424,6 +443,7 @@ export async function getDashboardKpis(
     return {
       windowDays,
       dbAvailable: true,
+      sales: summarizeSales(salesRows),
       totals: {
         loanStructuringAssistantRuns: await tallyTypedToolLegacy(
           "deal_analyze_run",
@@ -477,6 +497,7 @@ export async function getDashboardKpis(
     return {
       windowDays,
       dbAvailable: false,
+      sales: summarizeSales([]),
       totals: { ...emptyTotals },
       errorsInWindow: 0,
       toolUsageByDay: [],

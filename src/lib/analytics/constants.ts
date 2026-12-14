@@ -1,3 +1,13 @@
+export const SALES_EVENT_TYPES = {
+  compared: "term_sheet_options_compared",
+  selected: "term_sheet_alternative_selected",
+  exported: "term_sheet_exported_after_comparison",
+  concern: "term_sheet_concern_selected",
+  action: "term_sheet_concern_action",
+} as const;
+
+export const SALES_ALTERNATIVE_TOOL_KEY = "term_sheet_alternative";
+
 /**
  * ANALYTICS-001 — explicit event taxonomy (no vague catch-all types).
  * `tool_key` aligns with spec examples; optional headers use these values.
@@ -6,6 +16,7 @@ export const ANALYTICS_EVENT_TYPES = [
   "session_login",
   "deal_analyze_run",
   "term_sheet_generated",
+  ...Object.values(SALES_EVENT_TYPES),
   "pricing_check_run",
   "cash_to_close_run",
   "credit_copilot_question",
@@ -31,6 +42,7 @@ export const ANALYTICS_TOOL_KEYS = [
   "pricing_calculator",
   "cash_to_close_estimator",
   "term_sheet",
+  SALES_ALTERNATIVE_TOOL_KEY,
   "credit_copilot",
   /** Voice session API — not Credit Copilot (TICKET-009A). */
   "voice_operator",
