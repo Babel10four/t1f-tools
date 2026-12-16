@@ -141,6 +141,13 @@ export const BORROWER_SUBMISSION_TOOL: LiveToolDef = {
   ctaLabel: "Open",
 };
 
+export const LENDER_CALL_GUIDE_TOOL: LiveToolDef = {
+  href: "/tools/lender-call-guide",
+  label: "Lender Call Guide",
+  description: "Look up a lender, review borrower-reported pricing and find questions to ask on your call.",
+  ctaLabel: "Open",
+};
+
 export const EMAIL_TEMPLATES_TOOL: LiveToolDef = {
   href: "/tools/email-templates",
   label: "Email Templates",
@@ -152,6 +159,7 @@ export const EMAIL_TEMPLATES_TOOL: LiveToolDef = {
 export const RESOURCES_TOOLS: LiveToolDef[] = [
   NO_DEAL_YET_TOOL,
   BORROWER_SUBMISSION_TOOL,
+  LENDER_CALL_GUIDE_TOOL,
   EMAIL_TEMPLATES_TOOL,
 ];
 

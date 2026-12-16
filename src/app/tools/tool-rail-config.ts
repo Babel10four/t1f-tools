@@ -1,5 +1,5 @@
 import type { RailIconId } from "./tool-rail-icons";
-import { KPI_COMMAND_TOOL, NO_DEAL_YET_TOOL } from "./tools-registry";
+import { KPI_COMMAND_TOOL, LENDER_CALL_GUIDE_TOOL, NO_DEAL_YET_TOOL } from "./tools-registry";
 
 export type ToolRailItem = {
   href: string;
@@ -51,6 +51,12 @@ export const TOOL_RAIL_ITEMS: ToolRailItem[] = [
     shortLabel: KPI_COMMAND_TOOL.label,
     title: "KPI Command — sales performance dashboard",
     icon: "chart",
+  },
+  {
+    href: LENDER_CALL_GUIDE_TOOL.href,
+    shortLabel: "Call Guide",
+    title: "Lender Call Guide (opens in a new tab)",
+    icon: "clipboard",
   },
   {
     href: "/tools/cash-to-close-estimator",

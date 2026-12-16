@@ -49,6 +49,15 @@ with `NEXT_PUBLIC_`. If it is missing or invalid, the page shows no external
 link. T1F.tools does not import KPI data, forward credentials, or change the
 dashboard's access controls.
 
+## Lender Call Guide
+
+Set the server-only `T1F_LENDER_CALL_GUIDE_URL` to the guide owner's published
+HTTPS Site root in the target environment. Leave out any path, query or
+fragment. The signed-in `/tools/lender-call-guide` shortcut opens the existing
+guide in a new tab for both roles without forwarding deal inputs. A missing
+or invalid destination returns an unavailable message. Keep the actual URL,
+guide files and source workbook out of the repository.
+
 ## Admin document library (CONTENT-001)
 
 PDF metadata lives in **Postgres**; file bytes in **Vercel Blob** (private) when `BLOB_READ_WRITE_TOKEN` is set, otherwise **local** `.local-documents/` for development.

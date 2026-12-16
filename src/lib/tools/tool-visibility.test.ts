@@ -20,6 +20,7 @@ const USER_NAV_HREFS = new Set([
   "/tools/term-sheet",
   "/tools/no-deal-yet",
   "/tools/borrower-submission",
+  "/tools/lender-call-guide",
   "/tools/reviews",
   "/tools/kpi-command",
   "/tools/credit-copilot",
@@ -32,6 +33,7 @@ const USER_RAIL_HREFS = new Set([
   "/tools",
   "/tools/term-sheet",
   "/tools/no-deal-yet",
+  "/tools/lender-call-guide",
   "/tools/reviews",
   "/tools/kpi-command",
   "/tools/credit-copilot",
@@ -83,6 +85,7 @@ describe("tool-visibility (launch restriction)", () => {
     expect(hub.resourcesTools.map((t) => t.href)).toEqual([
       "/tools/no-deal-yet",
       "/tools/borrower-submission",
+      "/tools/lender-call-guide",
       "/tools/email-templates",
     ]);
     expect(hub.advancedTools).toHaveLength(0);

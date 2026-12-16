@@ -33,6 +33,7 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
   "/tools/term-sheet": "ready",
   "/tools/no-deal-yet": "ready",
   "/tools/borrower-submission": "ready",
+  "/tools/lender-call-guide": "ready",
   "/tools/cash-to-close-estimator": "ready",
   "/tools/pricing-calculator": "ready",
   "/tools/credit-copilot": "ready",
@@ -197,6 +198,12 @@ export const TOOL_SHAPES: Record<string, ToolShape> = {
     output:
       "Interactive maps and ranked market views using the current T1F GIS data snapshot.",
     next: [{ href: "/tools/property-intel", label: "Property Intel" }],
+  },
+  "/tools/lender-call-guide": {
+    goal: "Prepare questions when a borrower mentions another lender.",
+    inputs: ["Select a lender in the live guide"],
+    output: "Call prompts and dated borrower examples, not current lender quotes.",
+    next: [],
   },
   "/tools/email-templates": {
     goal: "Grab a ready-to-send email draft for any stage of a deal.",
