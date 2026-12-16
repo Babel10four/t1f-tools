@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { ToolLink } from "@/components/tools/tool-link";
 import { usePathname } from "next/navigation";
 import type { AuthRole } from "@/lib/auth/constants";
 import { filterToolRailItems } from "@/lib/tools/tool-visibility";
@@ -29,7 +29,7 @@ export function ToolRail({ role }: ToolRailProps) {
       {items.map((item) => {
         const active = isRailActive(pathname, item.href);
         return (
-          <Link
+          <ToolLink
             key={item.href}
             href={item.href}
             title={item.title}
@@ -56,7 +56,7 @@ export function ToolRail({ role }: ToolRailProps) {
             <span className="max-w-[7rem] truncate leading-tight lg:max-w-none">
               {item.shortLabel}
             </span>
-          </Link>
+          </ToolLink>
         );
       })}
     </nav>

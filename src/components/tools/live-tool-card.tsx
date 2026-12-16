@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ToolLink } from "./tool-link";
 import type { LiveToolDef } from "@/app/tools/tools-registry";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -40,7 +40,7 @@ export function LiveToolCard({
         {tool.description}
       </p>
       <div className="border-t border-[var(--border-subtle)] pt-3">
-        <Link
+        <ToolLink
           href={tool.href}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--brand)] underline-offset-4 hover:underline"
         >
@@ -48,7 +48,7 @@ export function LiveToolCard({
           <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
             →
           </span>
-        </Link>
+        </ToolLink>
       </div>
     </Card>
   );

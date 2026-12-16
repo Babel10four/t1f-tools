@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ToolLink } from "./tool-link";
 import type { AuthRole } from "@/lib/auth/constants";
 import type { NavSection } from "@/app/tools/tools-registry";
 import { filterNavSections } from "@/lib/tools/tool-visibility";
@@ -23,13 +23,13 @@ export function ToolsNav({ role = "admin" }: ToolsNavProps) {
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {section.links.map((item) => (
-              <Link
+              <ToolLink
                 key={`${section.id}-${item.href}`}
                 href={item.href}
                 className={navLinkClassName(section.id, item.isPlaceholder)}
               >
                 {item.label}
-              </Link>
+              </ToolLink>
             ))}
           </div>
         </div>
