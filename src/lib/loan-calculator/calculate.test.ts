@@ -76,6 +76,41 @@ describe("T1F Loan Calculator workbook parity", () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it("uses December workbook cost basis for both construction advance outputs", () => {
+    const result = calculateLoanCalculator(workbookExample({
+      monthsOfSupply: 4.5,
+      assignmentFees: 25_000,
+      sellerConcessions: 5_000,
+      documentedImprovements: 10_000,
+      rehabBudget: 90_000,
+      rehabHoldback: 90_000,
+    }));
+
+    // E31 = purchase + assignment - concessions + improvements. Q20 uses E31
+    // rather than the sticker price; Q21 uses the same basis as its denominator.
+    expect(result.costBasis).toBe(280_000);
+    expect(result.initialLoanAmount).toBe(252_000);
+    expect(result.constructionAdvance.eligible).toBe(true);
+    expect(result.maxInitialConstructionDraw).toBe(25_000);
+    expect(result.initialPlusFirstAdvanceLtc).toBeCloseTo(277_000 / 280_000, 10);
+  });
+
+  it("limits the advance by the remaining adjusted cost basis", () => {
+    const result = calculateLoanCalculator(workbookExample({
+      purchasePrice: 135_000,
+      sellerConcessions: 2_500,
+      assignmentFees: 5_000,
+      documentedImprovements: 2_500,
+      rehabBudget: 60_000,
+      rehabHoldback: 60_000,
+    }));
+
+    expect(result.costBasis).toBe(140_000);
+    expect(result.initialLoanAmount).toBe(126_000);
+    expect(result.maxInitialConstructionDraw).toBe(14_000);
+    expect(result.initialPlusFirstAdvanceLtc).toBe(1);
+  });
+
   it("uses the workbook refinance AIV and pricing path", () => {
     const input = workbookExample({
       purpose: "refinance_rate_term",

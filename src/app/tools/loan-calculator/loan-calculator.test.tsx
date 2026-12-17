@@ -38,6 +38,7 @@ describe("LoanCalculatorClient", () => {
     const user = userEvent.setup();
     render(<LoanCalculatorClient />);
     const form = screen.getByTestId("loan-calculator-form");
+    expect(screen.getByText("Construction advance formula updated Dec 9, 2026")).toBeInTheDocument();
 
     await user.selectOptions(within(form).getByLabelText("Property state *"), "FL");
     await waitFor(() => {
