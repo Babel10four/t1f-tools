@@ -260,12 +260,12 @@ export function calculateLoanCalculator(
   const maxInitialConstructionDraw = purchase
     ? Math.max(
         0,
-        Math.min(holdback * 0.3, 25_000, input.purchasePrice - initialLoanAmount),
+        Math.min(holdback * 0.3, 25_000, costBasis - initialLoanAmount),
       )
     : 0;
   const initialPlusFirstAdvanceLtc =
-    purchase && input.purchasePrice > 0
-      ? (initialLoanAmount + maxInitialConstructionDraw) / input.purchasePrice
+    purchase && costBasis > 0
+      ? (initialLoanAmount + maxInitialConstructionDraw) / costBasis
       : null;
 
   const commonChecks: EligibilityCheck[] = [

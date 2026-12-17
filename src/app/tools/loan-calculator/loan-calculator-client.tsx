@@ -13,7 +13,7 @@ import {
 import {
   isPurchasePurpose,
   LOAN_CALCULATOR_POLICY_VERSION,
-  LOAN_CALCULATOR_WORKBOOK_VERSION,
+  CONSTRUCTION_ADVANCE_FORMULA_VERSION,
   SUPPORTED_STATES,
 } from "@/lib/loan-calculator/rules";
 import type {
@@ -338,7 +338,7 @@ export function LoanCalculatorClient() {
               Policy effective {formatDate(LOAN_CALCULATOR_POLICY_VERSION)}
             </span>
             <span aria-hidden>•</span>
-            <span>Calculator updated {formatDate(LOAN_CALCULATOR_WORKBOOK_VERSION)}</span>
+            <span>Construction advance formula updated {formatDate(CONSTRUCTION_ADVANCE_FORMULA_VERSION)}</span>
             <span aria-hidden>•</span>
             <span>Internal scenario guidance only; final approval remains subject to underwriting.</span>
           </div>

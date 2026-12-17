@@ -6,6 +6,7 @@ import type {
 
 export const LOAN_CALCULATOR_POLICY_VERSION = "2026-06-29";
 export const LOAN_CALCULATOR_WORKBOOK_VERSION = "2026-09-29";
+export const CONSTRUCTION_ADVANCE_FORMULA_VERSION = "2026-12-09";
 
 export const SUPPORTED_STATES = [
   "CA",
