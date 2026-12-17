@@ -30,11 +30,11 @@ type MarketCity = {
   regionId: number;
   city: string;
   periodEnd: string;
-  monthsOfSupply: number;
+  monthsOfSupply: number | null;
 };
 
 type MarketResponse = {
-  snapshot: { lastUpdated: string; dataThrough: string };
+  snapshot: { sourceVersion: string; lastUpdated: string; dataThrough: string };
   cities: MarketCity[];
 };
 
@@ -176,6 +176,7 @@ function ResultMetric({ label, value, emphasis }: { label: string; value: string
 }
 
 function EligibilityPanel({ title, result }: { title: string; result: EligibilityResult }) {
+  const unverified = result.checks.some((check) => check.verificationRequired);
   return (
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-chrome)] p-4">
       <div className="flex items-center justify-between gap-3">
@@ -184,10 +185,12 @@ function EligibilityPanel({ title, result }: { title: string; result: Eligibilit
           className={
             result.eligible
               ? "rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800"
-              : "rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-800"
+              : unverified
+                ? "rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900"
+                : "rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-800"
           }
         >
-          {result.eligible ? "Eligible" : "Not eligible"}
+          {result.eligible ? "Eligible" : unverified ? "Not verified" : "Not eligible"}
         </span>
       </div>
       <ul className="mt-3 divide-y divide-[var(--border-subtle)] text-xs">
@@ -197,7 +200,7 @@ function EligibilityPanel({ title, result }: { title: string; result: Eligibilit
               <p className="font-medium text-[var(--text-primary)]">{check.label}</p>
               <p className="mt-0.5 text-[var(--text-muted)]">Needs {check.requirement}</p>
             </div>
-            <span className={check.passed ? "font-semibold text-emerald-700" : "font-semibold text-red-700"}>
+            <span className={check.passed ? "font-semibold text-emerald-700" : check.verificationRequired ? "font-semibold text-amber-800" : "font-semibold text-red-700"}>
               {check.actual}
             </span>
           </li>
@@ -207,7 +210,7 @@ function EligibilityPanel({ title, result }: { title: string; result: Eligibilit
   );
 }
 
-function buildInput(fields: CalculatorFields, city: MarketCity): LoanCalculatorInput {
+function buildInput(fields: CalculatorFields, city: Pick<MarketCity, "city" | "monthsOfSupply">): LoanCalculatorInput {
   const purchase = isPurchasePurpose(fields.purpose);
   const withRehab = fields.purpose === "purchase_with_rehab";
   const requestedLtc = parseNumber(fields.requestedLtcPercent);
@@ -248,11 +251,24 @@ export function LoanCalculatorClient() {
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [result, setResult] = useState<LoanCalculatorResult | null>(null);
 
+  const cityOptions = useMemo(() => {
+    const nameCounts = new Map<string, number>();
+    for (const city of cities) {
+      const name = city.city.toLowerCase();
+      nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+    }
+    return cities.map((city) => ({
+      city,
+      label: (nameCounts.get(city.city.toLowerCase()) ?? 0) > 1
+        ? `${city.city} (region ${city.regionId})`
+        : city.city,
+    }));
+  }, [cities]);
   const selectedCity = useMemo(() => {
     const normalized = fields.city.trim().toLowerCase();
     if (!normalized) return undefined;
-    return cities.find((city) => city.city.toLowerCase() === normalized);
-  }, [cities, fields.city]);
+    return cityOptions.find((option) => option.label.toLowerCase() === normalized)?.city;
+  }, [cityOptions, fields.city]);
 
   useEffect(() => {
     if (!fields.state) return;
@@ -261,14 +277,16 @@ export function LoanCalculatorClient() {
       signal: controller.signal,
     })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Market data could not be loaded.");
+        if (!response.ok) throw new Error("Current market data is unavailable. Confirm with the current workbook.");
         return (await response.json()) as MarketResponse;
       })
       .then((payload) => {
+        if (controller.signal.aborted) return;
         setCities(payload.cities);
         setSnapshot(payload.snapshot);
       })
       .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
         if (error instanceof DOMException && error.name === "AbortError") return;
         setCities([]);
         setSnapshot(null);
@@ -314,12 +332,16 @@ export function LoanCalculatorClient() {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedCity) {
+    const typedCity = fields.city.trim();
+    const marketUnverified = Boolean(typedCity && !marketLoading && (marketError ||
+      cityOptions.some((option) => option.label !== option.city.city &&
+        option.city.city.toLowerCase() === typedCity.toLowerCase())));
+    if (!selectedCity && !marketUnverified) {
       setIssues([{ field: "city", message: "Select an eligible city from the market data list." }]);
       setResult(null);
       return;
     }
-    const input = buildInput(fields, selectedCity);
+    const input = buildInput(fields, selectedCity ?? { city: typedCity, monthsOfSupply: null });
     const nextIssues = validateLoanCalculatorInput(input);
     setIssues(nextIssues);
     setResult(nextIssues.length === 0 ? calculateLoanCalculator(input) : null);
@@ -373,7 +395,7 @@ export function LoanCalculatorClient() {
                   ))}
                 </select>
               </Field>
-              <Field id="calculator-city" label="City" required hint={snapshot ? `Market data through ${formatDate(snapshot.dataThrough)}` : undefined}>
+              <Field id="calculator-city" label="City" required hint={snapshot ? `Market data through ${formatDate(snapshot.dataThrough)} · workbook ${snapshot.sourceVersion}` : undefined}>
                 <input
                   id="calculator-city"
                   list="calculator-city-options"
@@ -385,12 +407,18 @@ export function LoanCalculatorClient() {
                   className={INPUT_CLASS}
                 />
                 <datalist id="calculator-city-options">
-                  {cities.map((city) => <option key={city.regionId} value={city.city} />)}
+                  {cityOptions.map(({ city, label }) => <option key={city.regionId} value={label} />)}
                 </datalist>
-                {marketError ? <p className="text-xs text-red-700">{marketError}</p> : null}
+                {marketError ? <p className="text-xs text-amber-800">{marketError} You can still calculate basic loan sizing and pricing.</p> : null}
+                {cityOptions.some((option) => option.label !== option.city.city &&
+                  option.city.city.toLowerCase() === fields.city.trim().toLowerCase()) ? (
+                  <p className="text-xs text-amber-800">Multiple regions share this name. Match the region ID to the workbook to verify market eligibility.</p>
+                ) : null}
                 {selectedCity ? (
                   <p className="text-xs font-semibold text-[var(--brand)]">
-                    {selectedCity.monthsOfSupply.toFixed(1)} months of supply · period ending {formatDate(selectedCity.periodEnd)}
+                    {selectedCity.monthsOfSupply === null
+                      ? "Months of supply unavailable. Verify before using special programs."
+                      : `${selectedCity.monthsOfSupply.toFixed(1)} months of supply · period ending ${formatDate(selectedCity.periodEnd)}`}
                   </p>
                 ) : null}
               </Field>

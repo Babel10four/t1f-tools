@@ -181,6 +181,20 @@ describe("T1F Loan Calculator workbook parity", () => {
     expect(overBoundary.constructionAdvance.eligible).toBe(false);
   });
 
+  it("preserves ordinary pricing and sizing without assuming missing market data is zero", () => {
+    const ordinary = workbookExample({ borrowerTier: 1, flipsCompletedWithT1f: 4, monthsOfSupply: 3.3 });
+    const unknown = { ...ordinary, monthsOfSupply: null };
+    expect(validateLoanCalculatorInput(unknown)).toEqual([]);
+    const result = calculateLoanCalculator(unknown);
+    const comparison = calculateLoanCalculator(ordinary);
+    expect(result.initialLoanAmount).toBe(comparison.initialLoanAmount);
+    expect(result.borrowerRatePercent).toBe(comparison.borrowerRatePercent);
+    expect(result.constructionAdvance.eligible).toBe(false);
+    expect(result.virtualInspection.eligible).toBe(false);
+    expect(result.constructionAdvance.checks.find((check) => check.key === "months_of_supply"))
+      .toMatchObject({ passed: false, verificationRequired: true });
+  });
+
   it("uses separate exposure limits for construction advances and virtual inspections", () => {
     const result = calculateLoanCalculator(
       workbookExample({
