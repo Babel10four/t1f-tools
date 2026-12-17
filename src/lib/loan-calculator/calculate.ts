@@ -101,7 +101,7 @@ export function validateLoanCalculatorInput(
       message: "Virtual-inspection exposure cannot be negative.",
     });
   }
-  if (!input.city || !Number.isFinite(input.monthsOfSupply)) {
+  if (!input.city || (input.monthsOfSupply !== null && !finiteNonNegative(input.monthsOfSupply))) {
     issues.push({ field: "city", message: "Select an eligible city from the market data list." });
   }
 
@@ -307,9 +307,10 @@ export function calculateLoanCalculator(
     {
       key: "months_of_supply",
       label: "Months of supply",
-      actual: input.monthsOfSupply.toFixed(1),
+      actual: input.monthsOfSupply === null ? "Unknown — verify before use" : input.monthsOfSupply.toFixed(1),
       requirement: `${MAX_MONTHS_OF_SUPPLY.toFixed(1)} or less`,
-      passed: input.monthsOfSupply <= MAX_MONTHS_OF_SUPPLY,
+      passed: input.monthsOfSupply !== null && input.monthsOfSupply <= MAX_MONTHS_OF_SUPPLY,
+      ...(input.monthsOfSupply === null ? { verificationRequired: true as const } : {}),
     },
   ];
 

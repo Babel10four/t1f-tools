@@ -23,7 +23,7 @@ export type LoanCalculatorInput = {
   constructionAdvanceExposure: number;
   virtualInspectionExposure: number;
   city: string;
-  monthsOfSupply: number;
+  monthsOfSupply: number | null;
   purchasePrice: number;
   assignmentFees: number;
   sellerConcessions: number;
@@ -44,6 +44,7 @@ export type EligibilityCheck = {
   actual: string;
   requirement: string;
   passed: boolean;
+  verificationRequired?: true;
 };
 
 export type EligibilityResult = {
